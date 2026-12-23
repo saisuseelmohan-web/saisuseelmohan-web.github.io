@@ -1,0 +1,24 @@
+---
+import Still from './Still.astro'
+import WhatsAppButton from './WhatsAppButton.astro'
+import { contact, contactSection, words } from '../data/site'
+---
+
+<section class="contact wrap" id="contact" data-chapter="contact">
+  <div class="contact__grid">
+    <div class="contact__card">
+      <div class="stage contact__stage" data-stage="card"><Still name="card" sizes="(min-width: 1024px) 52vw, 100vw" /></div>
+      <button class="turn" type="button" data-turn-card>{contactSection.turnCard}</button>
+    </div>
+    <div class="contact__text">
+      <h2 data-heat>{contactSection.heading}</h2>
+      <p class="lead">{contactSection.text}</p>
+      <WhatsAppButton mark="contact" />
+      <ul class="contact__links">
+        <li><a class="link" href={contact.phoneHref}>{words.call}: {contact.phoneText}</a></li>
+        <li><a class="link" href={contact.emailHref}>{contact.emailText}</a></li>
+        <li><a class="link" href={contact.linkedin} target="_blank" rel="noopener">{words.linkedin}</a></li>
+      </ul>
+    </div>
+  </div>
+</section>

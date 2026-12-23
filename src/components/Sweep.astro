@@ -1,0 +1,23 @@
+---
+// Three layers of flame that rise across the page when the theme changes.
+const tongue = (h: number, shift: number) => {
+  let d = `M0 ${h}`
+  const w = 100 / 7
+  for (let i = 0; i < 7; i++) {
+    const x = i * w
+    const tip = (i * 37 + shift * 13) % 17
+    d += ` C ${x + w * 0.2} ${h - 4}, ${x + w * 0.36} ${h - 14 + tip * 0.4}, ${x + w * (0.42 + ((i + shift) % 3) * 0.1)} ${tip * 0.6} C ${x + w * 0.62} ${h - 12}, ${x + w * 0.9} ${h - 6}, ${x + w} ${h}`
+  }
+  return `${d} V 200 H 0 Z`
+}
+---
+
+<div class="sweep" data-sweep aria-hidden="true">
+  {
+    ['#8f0a21', '#ff6a1a', '#ffc24b'].map((fill, i) => (
+      <svg viewBox="0 0 100 200" preserveAspectRatio="none">
+        <path d={tongue(22, i)} fill={fill} />
+      </svg>
+    ))
+  }
+</div>

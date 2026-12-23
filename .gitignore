@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.astro/
+.env
+.env.*
+.mcp.json
+inputs/
+work/
+.DS_Store
+.impeccable/
+.claude/
+.planning/
+*.log

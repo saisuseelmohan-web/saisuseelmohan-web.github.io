@@ -1,0 +1,23 @@
+---
+import Still from './Still.astro'
+import { street } from '../data/site'
+---
+
+<section class="street" data-chapter="street" data-street>
+  <div class="street__pin">
+    <div class="stage street__stage" data-stage="street"><Still name="street" alt="A small street with a clinic, a shop and a hospital, their windows and doors lit." /></div>
+    <div class="wrap street__text">
+      <h2>{street.heading}</h2>
+      <ol class="street__stops">
+        {
+          street.stops.map((s) => (
+            <li data-stop={s.id}>
+              <h3>{s.title}</h3>
+              <p>{s.text}</p>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </div>
+</section>

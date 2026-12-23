@@ -1,0 +1,10 @@
+---
+import Icon from './Icon.astro'
+import { contact, words } from '../data/site'
+interface Props {
+  mark?: string
+}
+const { mark } = Astro.props
+---
+
+<a class="cta" href={contact.whatsapp} target="_blank" rel="noopener" data-quote={mark}><Icon name="whatsapp" />{words.quote}</a>

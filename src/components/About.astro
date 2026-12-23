@@ -1,0 +1,15 @@
+---
+import { Image } from 'astro:assets'
+import photo from '../assets/sai.webp'
+import { about, site } from '../data/site'
+---
+
+<section class="about wrap" id="about" data-chapter="about">
+  <div class="about__row">
+    <Image class="about__photo" src={photo} alt={site.name} widths={[196, 392]} sizes="196px" loading="lazy" />
+    <div class="section-head">
+      <h2 data-heat>{about.heading}</h2>
+      <p class="lead">{about.text}</p>
+    </div>
+  </div>
+</section>

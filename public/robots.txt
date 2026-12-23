@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://saisuseelmohan-web.github.io/sitemap-index.xml

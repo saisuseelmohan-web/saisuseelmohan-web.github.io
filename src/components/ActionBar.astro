@@ -1,0 +1,10 @@
+---
+import Icon from './Icon.astro'
+import WhatsAppButton from './WhatsAppButton.astro'
+import { contact, words } from '../data/site'
+---
+
+<div class="bar" data-bar>
+  <WhatsAppButton mark="bar" />
+  <a class="bar__call" href={contact.phoneHref} aria-label={`${words.call}: ${contact.phoneText}`}><Icon name="phone" /></a>
+</div>

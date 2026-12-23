@@ -1,0 +1,26 @@
+---
+import Still from './Still.astro'
+import { services, servicesIntro } from '../data/site'
+---
+
+<section class="services wrap" id="services" data-chapter="services">
+  <div class="section-head">
+    <h2 data-heat>{servicesIntro.heading}</h2>
+    <p class="lead">{servicesIntro.text}</p>
+  </div>
+  <ul class="service-list">
+    {
+      services.map((s) => (
+        <li class="service">
+          <div class="stage service__stage" data-stage={`service-${s.id}`}>
+            <Still name={`service-${s.id}`} sizes="(min-width: 1024px) 260px, 112px" />
+          </div>
+          <div>
+            <h3>{s.title}</h3>
+            <p>{s.text}</p>
+          </div>
+        </li>
+      ))
+    }
+  </ul>
+</section>
