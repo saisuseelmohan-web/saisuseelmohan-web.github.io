@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import {
   BufferAttribute,
   BufferGeometry,
@@ -173,7 +173,7 @@ function buildings() {
 
   // Clinic: two floors, sun shades, a small balcony and a water tank, as on many homes here.
   k.box(3.1, 3.0, 1.9, C, 1.5, -0.97, '#fff0da')
-  k.box(3.1, 0.24, 1.94, C, 0.12, -0.96, '#a8442a')
+  k.box(3.18, 0.24, 1.98, C, 0.12, -0.96, '#a8442a')
   k.box(3.3, 0.09, 2.1, C, 3.03, -0.95, '#f3d9b8')
   k.box(3.3, 0.22, 0.07, C, 3.16, 0.06, '#fff0da')
   k.box(3.3, 0.05, 0.12, C, 3.29, 0.06, INK)
@@ -210,7 +210,7 @@ function buildings() {
 
   // Hospital: four floors, a wide canopy, clean bands. No emblem on purpose.
   k.box(4.5, 4.36, 2.4, H, 2.18, -1.22, '#fbe7d2')
-  k.box(4.5, 0.2, 2.44, H, 0.1, -1.2, '#a8442a')
+  k.box(4.58, 0.2, 2.48, H, 0.1, -1.2, '#a8442a')
   for (let i = 0; i < 4; i++) k.box(4.62, 0.09, 2.5, H, 1.32 + i * 0.86, -1.2, i === 3 ? INK : '#eec9a0')
   k.box(0.13, 3.2, 0.14, H - 2.24, 2.7, 0.03, INK).box(0.13, 3.2, 0.14, H + 2.24, 2.7, 0.03, INK)
   k.box(4.7, 0.12, 2.6, H, 4.42, -1.2, '#eec9a0').box(4.7, 0.2, 0.07, H, 4.56, 0.06, '#fbe7d2')
@@ -234,7 +234,7 @@ function buildings() {
     k.rod(0.035, 0.055, 2.5, x, 1.25, 1.12, '#4a2a22').rod(0.09, 0.11, 0.14, x, 0.1, 1.12, '#4a2a22')
     k.box(0.5, 0.04, 0.04, x + 0.22, 2.48, 1.12, '#4a2a22').rod(0.05, 0.14, 0.12, x + 0.44, 2.42, 1.12, '#4a2a22')
   }
-  palm(k, -2.35, -0.55, 3.5, 0.24)
+  palm(k, -1.92, -0.62, 3.6, 0.2)
   palm(k, -7.1, -0.9, 4.3, -0.3)
   palm(k, 8.2, -0.7, 4.6, 0.32)
   tree(k, 1.98, -0.75, 1.0)
@@ -335,8 +335,8 @@ function sign(text: string, w: number, h: number) {
     size *= Math.min(1, (W * 0.86) / c.measureText(text).width)
     c.font = `800 ${size}px ${displayFont()}`
     c.textAlign = 'center'
-    c.textBaseline = 'middle'
-    c.fillText(text, W / 2, HH * 0.55)
+    const box = c.measureText(text)
+    c.fillText(text, W / 2, HH / 2 + (box.actualBoundingBoxAscent - box.actualBoundingBoxDescent) / 2)
   })
 }
 
@@ -351,6 +351,7 @@ export const DOORS: [number, number, number][] = [[C + 0.3, 0.95, 1.05], [S, 1.0
 export function Street() {
   const root = useRef<Group>(null)
   const shutter = useRef<Mesh>(null)
+  const gl = useThree((s) => s.gl)
 
   const m = useMemo(() => {
     const body = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })
@@ -425,7 +426,10 @@ export function Street() {
     const g = root.current
     if (!g) return
     const { street, unit, height } = world
+    const seen = g.visible
     g.visible = street.weight > 0.001
+    // The shadows are worked out once, when the street comes into view.
+    if (g.visible && !seen) gl.shadowMap.needsUpdate = true
     g.position.set(0, -(street.top + height / 2) * unit + STREET.y, 0)
     if (!g.visible) return
     const p = street.progress

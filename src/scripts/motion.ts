@@ -95,7 +95,7 @@ function burnFuse() {
   }
   draw()
   const items = [...track.querySelectorAll<HTMLElement>('[data-step]')]
-  gsap.set(items.map((i) => i.querySelector('h3 span')), { opacity: 0.45 })
+  gsap.set(items.map((i) => i.querySelector('h3 span')), { opacity: 0.75 })
   const state = { v: 0 }
   gsap.to(state, {
     v: 1,
@@ -121,7 +121,7 @@ function burnFuse() {
         const lit = item.offsetTop / track.offsetHeight < v + 0.02
         if (lit !== item.hasAttribute('data-lit')) {
           item.toggleAttribute('data-lit', lit)
-          gsap.to(item.querySelector('h3 span'), { opacity: lit ? 1 : 0.45, scale: lit ? 1.12 : 1, duration: 0.4, ease: 'back.out(3)' })
+          gsap.to(item.querySelector('h3 span'), { opacity: lit ? 1 : 0.75, scale: lit ? 1.12 : 1, duration: 0.4, ease: 'back.out(3)' })
         }
       })
     },

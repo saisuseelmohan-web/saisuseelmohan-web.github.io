@@ -5,6 +5,7 @@ import {
   DoubleSide,
   Group,
   IcosahedronGeometry,
+  Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   Path,
@@ -215,6 +216,8 @@ function DoorStage({ project, index, shared }: { project: Project; index: number
   const gear = useRef<Group>(null)
   const lid = useRef<Group>(null)
   const phone = useRef<Group>(null)
+  const shadeA = useRef<Mesh>(null)
+  const shadeB = useRef<Mesh>(null)
   const side = index % 2 ? -1 : 1
   const parts = useMemo(() => {
     const load = (src: string) => {
@@ -235,6 +238,8 @@ function DoorStage({ project, index, shared }: { project: Project; index: number
       room: new ShaderMaterial({ ...roomShader, uniforms }),
       spill: new ShaderMaterial({ ...paintLight, ...spillShader, uniforms }),
       halo: makeGlow('#ff5a18', 0, 0, 2.2),
+      shadeA: makeGlow('#200604', 0, 1, 1.35),
+      shadeB: makeGlow('#200604', 0, 1, 1.35),
       uniforms,
     }
   }, [gl, index, project.id])
@@ -263,7 +268,7 @@ function DoorStage({ project, index, shared }: { project: Project; index: number
     const s = mix(0.3, 0.9, out)
     g.visible = out > 0.002
     g.scale.setScalar(s)
-    g.position.set(-side * 0.3 * out, mix(-0.75, -1.62, out) + Math.sin(world.time * 0.9 + index) * 0.03, mix(-0.4, 1.65, out))
+    g.position.set(-side * 0.3 * out, mix(-0.75, -1.78, out) + Math.sin(world.time * 0.9 + index) * 0.03, mix(-0.4, 1.65, out))
     g.rotation.set(0.1 - world.pointer.y * 0.04, side * mix(0.9, 0.2, out) + world.pointer.x * 0.09 + sway, 0)
     lid.current.rotation.x = mix(1.45, -0.2, step(r, 0.29, 0.48))
     const p = phone.current
@@ -271,6 +276,10 @@ function DoorStage({ project, index, shared }: { project: Project; index: number
     p.visible = late > 0.002
     p.scale.setScalar(mix(0.3, 0.93, late))
     p.position.set(side * mix(0, 1.66, late), mix(-0.4, -0.86, late) + Math.sin(world.time * 1.1 + index + 2) * 0.045, mix(0, 2.3, late))
+    shadeA.current?.position.set(g.position.x, FLOOR + 0.03, g.position.z + 0.1)
+    shadeB.current?.position.set(p.position.x, FLOOR + 0.04, p.position.z)
+    parts.shadeA.uniforms.uPower.value = out * mix(1.25, 0.62, d)
+    parts.shadeB.uniforms.uPower.value = late * mix(1.1, 0.55, d)
     p.rotation.set(0.02 - world.pointer.y * 0.06, -side * mix(1.4, 0.24, late) + world.pointer.x * 0.12 - sway, side * -0.03)
   })
 
@@ -293,6 +302,8 @@ function DoorStage({ project, index, shared }: { project: Project; index: number
         <planeGeometry args={[W + 0.26, H + 0.13]} />
       </mesh>
       <mesh material={parts.spill} position={[0, FLOOR + 0.02, 0.2]} geometry={shared.floor} renderOrder={2} />
+      <Glow ref={shadeA} material={parts.shadeA} size={[4.5, 3]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={3} />
+      <Glow ref={shadeB} material={parts.shadeB} size={[1.6, 0.9]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={3} />
       <mesh geometry={parts.door.frame} material={solid} />
       <mesh geometry={parts.door.frameMetal} material={brass} />
       <group ref={left} position={[-W / 2, FLOOR, index === 2 ? -0.1 : 0]}>

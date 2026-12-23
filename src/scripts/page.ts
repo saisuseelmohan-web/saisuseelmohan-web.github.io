@@ -32,6 +32,8 @@ document.querySelectorAll('[data-quote=hero], [data-quote=contact]').forEach((b)
 function useStills() {
   root.dataset.mode = 'still'
   delete root.dataset.scene
+  // The street is shorter without 3D, so scroll effects measure the page again.
+  dispatchEvent(new Event('resize'))
 }
 
 async function start() {

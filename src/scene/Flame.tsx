@@ -109,9 +109,11 @@ void main(){
     vec3 night = mix(vec3(.42, .012, .02), vec3(1., .11, .012), smoothstep(.0, .36, heat));
     night = mix(night, vec3(1., .42, .055), smoothstep(.3, .66, heat));
     night = mix(night, vec3(1., .8, .36), smoothstep(.62, 1., heat));
-    vec3 noon = mix(vec3(.30, .004, .022), vec3(.62, .02, .018), smoothstep(.0, .3, heat));
-    noon = mix(noon, vec3(.92, .13, .008), smoothstep(.25, .58, heat));
-    noon = mix(noon, vec3(1., .46, .03), smoothstep(.55, 1., heat));
+    // By day the same flame is painted: crimson rim, orange body, golden folds and heart.
+    float paintHeat = clamp(1.22 - r * .82 - lift * .62 + (sheets - .55) * .5, 0., 1.);
+    vec3 noon = mix(vec3(.36, .002, .022), vec3(.74, .022, .012), smoothstep(.0, .3, paintHeat));
+    noon = mix(noon, vec3(1., .19, .006), smoothstep(.24, .56, paintHeat));
+    noon = mix(noon, vec3(1., .58, .07), smoothstep(.54, .95, paintHeat));
     vec3 c = mix(night, noon, uDay);
 
     float a = 1. - exp(-d * dz * mix(4.6, 9.5, uDay));

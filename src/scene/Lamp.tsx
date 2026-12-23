@@ -47,7 +47,7 @@ function Embers({ count }: { count: number }) {
       ...paintLight,
       uniforms: { uTime: { value: 0 }, uDay: { value: 0 }, uWind: { value: new Vector2() }, uSize: { value: 1 }, uFlare: { value: 0 } },
       vertexShader: /* glsl */ `
-        attribute vec4 seed; uniform float uTime, uSize, uFlare; uniform vec2 uWind; varying float vLife; varying float vKind;
+        attribute vec4 seed; uniform float uTime, uSize, uFlare, uDay; uniform vec2 uWind; varying float vLife; varying float vKind;
         void main(){
           float speed = .07 + seed.y * .1;
           float life = fract(uTime * speed + seed.x);
@@ -60,7 +60,7 @@ function Embers({ count }: { count: number }) {
           vLife = life; vKind = seed.w;
           vec4 view = modelViewMatrix * vec4(p, 1.);
           gl_Position = projectionMatrix * view;
-          gl_PointSize = uSize * (1.2 + seed.y * 2.6 + uFlare * 1.5) * (1. - life * .55) * (10. / -view.z);
+          gl_PointSize = uSize * (1. + uDay * .5) * (1.2 + seed.y * 2.6 + uFlare * 1.5) * (1. - life * .55) * (10. / -view.z);
         }`,
       fragmentShader: /* glsl */ `
         varying float vLife; varying float vKind; uniform float uDay; ${TO_SCREEN}
@@ -68,7 +68,7 @@ function Embers({ count }: { count: number }) {
           float r = length(gl_PointCoord * 2. - 1.);
           float a = smoothstep(1., .1, r) * smoothstep(0., .08, vLife) * smoothstep(1., .45, vLife);
           vec3 night = mix(vec3(1., .62, .2), vec3(.8, .06, .02), smoothstep(.05, .8, vLife)) * 1.2;
-          vec3 noon = mix(vec3(.85, .2, .01), vec3(.45, .01, .02), vKind);
+          vec3 noon = mix(vec3(1., .2, .005), vec3(.62, .008, .02), vKind);
           gl_FragColor = vec4(toScreen(mix(night, noon, uDay)) * a, a * mix(.25, .95, uDay));
         }`,
     })
@@ -89,7 +89,7 @@ function Embers({ count }: { count: number }) {
 }
 
 const night = { brass: new Color('#e6ae4a') }
-const noon = { brass: new Color('#c98a2b') }
+const noon = { brass: new Color('#d6a53a') }
 
 export function Lamp() {
   const root = useRef<Group>(null)
@@ -109,11 +109,12 @@ export function Lamp() {
     const flicker = 0.88 + 0.08 * Math.sin(t * 9.1) * Math.sin(t * 5.3) + 0.06 * Math.sin(t * 2.7) + world.flare * 0.5
     brass.color.lerpColors(night.brass, noon.brass, d)
     brass.envMapIntensity = mix(0.85, 1.05, d)
-    oil.emissiveIntensity = mix(1.1, 0.5, d) * flicker
-    halo.uniforms.uPower.value = mix(0.42, 0.2, d) * flicker
-    halo.uniforms.uCover.value = d * 0.55
-    halo.uniforms.uColor.value.set(d > 0.5 ? '#ffb27a' : '#ff4312')
-    heart.uniforms.uPower.value = mix(0.5, 0.35, d) * flicker
+    oil.emissiveIntensity = mix(1.1, 0.35, d) * flicker
+    oil.envMapIntensity = mix(1, 0.3, d)
+    halo.uniforms.uPower.value = mix(0.42, 0.34, d) * flicker
+    halo.uniforms.uCover.value = d
+    halo.uniforms.uColor.value.set(d > 0.5 ? '#ffc58f' : '#ff4312')
+    heart.uniforms.uPower.value = mix(0.5, 0, d) * flicker
     heart.uniforms.uCover.value = d * 0.5
     pool.uniforms.uPower.value = mix(0.5, 0, d) * flicker
     shade.uniforms.uPower.value = d * 0.42

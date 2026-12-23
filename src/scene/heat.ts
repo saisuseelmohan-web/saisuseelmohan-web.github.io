@@ -27,8 +27,8 @@ export function forge(material: MeshStandardMaterial, uniforms: HeatUniforms, gr
         if (made < 0.) discard;
         float edge = smoothstep(.13, 0., made) * step(uForm, .999);
         float hot = clamp(uHeat * 1.5 - grainy * .75, 0., 1.);
-        diffuseColor.rgb *= 1. - .8 * smoothstep(0., .5, hot);
-        totalEmissiveRadiance += mix(vec3(.55, .015, .004), vec3(1.9, .5, .06), hot) * smoothstep(0., .5, hot) * 1.25;
+        diffuseColor.rgb *= 1. - .92 * smoothstep(0., .5, hot);
+        totalEmissiveRadiance += mix(vec3(.55, .015, .004), vec3(1.25, .3, .03), hot) * smoothstep(0., .5, hot);
         totalEmissiveRadiance += vec3(3., .85, .12) * edge;`,
       )
   }

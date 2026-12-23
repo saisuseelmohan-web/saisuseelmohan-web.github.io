@@ -2,7 +2,7 @@ import { Component, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Canvas, useThree } from '@react-three/fiber'
 import { PerformanceMonitor } from '@react-three/drei/core/PerformanceMonitor'
-import { NeutralToneMapping, PCFShadowMap } from 'three'
+import { NeutralToneMapping, PCFShadowMap, type Camera, type Scene, type WebGLRenderer } from 'three'
 import { useEffect } from 'react'
 import { Card } from './Card'
 import { Director } from './Director'
@@ -29,15 +29,39 @@ class Safety extends Component<{ onFail: () => void; children: ReactNode }> {
   }
 }
 
-/** Prepares every material before it is needed, one part at a time, so scrolling does not stutter. */
+/**
+ * Prepares every material before it is needed, without blocking the page.
+ * three has compileAsync for this, but it crashes if the graphics chip resets while it waits:
+ * the renderer then forgets its programs. Here a forgotten program simply counts as done.
+ */
+function prepare(gl: WebGLRenderer, scene: Scene, camera: Camera) {
+  const waiting = gl.compile(scene, camera)
+  return new Promise<void>((resolve) => {
+    const look = () => {
+      waiting.forEach((material) => {
+        const { currentProgram } = gl.properties.get(material) as { currentProgram?: { isReady(): boolean } }
+        if (!currentProgram || currentProgram.isReady()) waiting.delete(material)
+      })
+      if (waiting.size) setTimeout(look, 10)
+      else resolve()
+    }
+    look()
+  })
+}
+
+/** Shows the 3D once the first screen is ready to draw. */
 function Ready() {
   const { gl, scene, camera } = useThree()
   useEffect(() => {
     let live = true
     const show = () => {
-      if (live) requestAnimationFrame(() => requestAnimationFrame(() => (document.documentElement.dataset.scene = 'on')))
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (live) document.documentElement.dataset.scene = 'on'
+        }),
+      )
     }
-    gl.compileAsync(scene, camera).then(show, show)
+    prepare(gl, scene, camera).then(show)
     return () => {
       live = false
     }
@@ -74,7 +98,7 @@ function World() {
 function Warm() {
   const { gl, scene, camera } = useThree()
   useEffect(() => {
-    void gl.compileAsync(scene, camera)
+    void prepare(gl, scene, camera)
   }, [gl, scene, camera])
   return null
 }
@@ -84,11 +108,20 @@ export function mountScene(onFail: () => void) {
   if (!host) return
   world.canvas = host
   world.tier = (document.documentElement.dataset.tier === 'mobile' ? 'mobile' : 'full') as Tier
+  const root = createRoot(host)
+  let failed = false
+  /** Closes the 3D world for good and hands the page back to its still pictures. */
+  const fail = () => {
+    if (failed) return
+    failed = true
+    onFail()
+    setTimeout(() => root.unmount())
+  }
   const best = Math.min(devicePixelRatio, world.full ? 2 : 1.5)
   function Shell() {
     const [ratio, setRatio] = useState(best)
     return (
-      <Safety onFail={onFail}>
+      <Safety onFail={fail}>
         <Canvas
           dpr={ratio}
           shadows={world.full ? { type: PCFShadowMap, autoUpdate: false, needsUpdate: true } : false}
@@ -102,7 +135,7 @@ export function mountScene(onFail: () => void) {
             gl.debug.checkShaderErrors = import.meta.env.DEV
             gl.domElement.addEventListener('webglcontextlost', (e) => {
               e.preventDefault()
-              onFail()
+              fail()
             })
           }}
         >
@@ -115,5 +148,5 @@ export function mountScene(onFail: () => void) {
       </Safety>
     )
   }
-  createRoot(host).render(<Shell />)
+  root.render(<Shell />)
 }
