@@ -13,6 +13,7 @@ import { buildService, Service } from './Icons'
 import { Lamp } from './Lamp'
 import { Lights } from './Lights'
 import { Sparks } from './Spark'
+import { loop } from './loop'
 import { idle, prepare } from './pace'
 import { Stage } from './Stage'
 import { buildStreet, Street } from './Street'
@@ -69,7 +70,7 @@ function distance(name: string) {
   return r ? Math.max(0, r.top - innerHeight / 2, innerHeight / 2 - r.bottom) : Infinity
 }
 
-function World({ onLive, onFail }: { onLive: () => void; onFail: () => void }) {
+function World({ onFail }: { onFail: () => void }) {
   const { gl, scene, camera } = useThree()
   const first = useRef<Group>(null)
   const [built, setBuilt] = useState<ReactNode[]>([])
@@ -90,7 +91,8 @@ function World({ onLive, onFail }: { onLive: () => void; onFail: () => void }) {
       if (!live) return
       world.live = true
       world.open('hero')
-      onLive()
+      loop.open(gl.getContext() as WebGL2RenderingContext)
+      loop.start()
       requestAnimationFrame(() => requestAnimationFrame(() => live && (document.documentElement.dataset.scene = 'on')))
 
       const left = [...chapters]
@@ -111,7 +113,8 @@ function World({ onLive, onFail }: { onLive: () => void; onFail: () => void }) {
       onFail()
     })
     return () => {
-      live = false
+      live = world.live = false
+      loop.close()
       close()
     }
     // Runs once for the whole visit.
@@ -150,12 +153,11 @@ export function mountScene(onFail: () => void) {
   const best = Math.min(devicePixelRatio, world.full ? 2 : 1.5)
   function Shell() {
     const [ratio, setRatio] = useState(best)
-    const [loop, setLoop] = useState<'never' | 'always'>('never')
     return (
       <Safety onFail={fail}>
         <Canvas
           dpr={ratio}
-          frameloop={loop}
+          frameloop="never"
           shadows={world.full ? { type: PCFShadowMap, autoUpdate: false, needsUpdate: true } : false}
           camera={{ fov: FOV, near: 0.1, far: 80, position: [0, 0, DISTANCE] }}
           gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', toneMapping: NeutralToneMapping }}
@@ -175,7 +177,7 @@ export function mountScene(onFail: () => void) {
               world.slow += 1
               setRatio((r) => Math.max(0.85, r * 0.8))
             }} onIncline={() => setRatio((r) => Math.min(best, r * 1.15))} />
-          <World onLive={() => setLoop('always')} onFail={fail} />
+          <World onFail={fail} />
         </Canvas>
       </Safety>
     )

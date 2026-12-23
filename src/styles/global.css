@@ -899,6 +899,7 @@ html[data-mode='3d'] .street__text {
 }
 .turn {
   justify-self: center;
+  margin-bottom: 26px;
   min-height: 48px;
   padding: 0 20px;
   border: 2px solid var(--line);

@@ -1,8 +1,9 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useLayoutEffect, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three'
 import { shared } from '../scripts/motion'
 import { currentTheme } from '../scripts/theme'
+import { loop } from './loop'
 import { STREET, type Pose } from './street-plan'
 import { DISTANCE, ease, world } from './world'
 
@@ -29,7 +30,9 @@ function follow(poses: Pose[], p: number, position: Vector3, look: Vector3) {
 
 /** Reads the page, moves the camera, and stops all drawing when no 3D is on the screen. */
 export function Director() {
-  const { scene, camera, setFrameloop } = useThree()
+  const { scene, camera } = useThree()
+  const size = useThree((s) => s.size)
+  const ratio = useThree((s) => s.viewport.dpr)
   const m = useMemo(
     () => ({ position: new Vector3(), look: new Vector3(), flat: new Vector3(), flatLook: new Vector3(), progress: 0, last: new Vector3(), idle: 0, started: false }),
     [],
@@ -45,7 +48,7 @@ export function Director() {
     }
     const wake = () => {
       m.idle = 0
-      if (world.live && !document.hidden) setFrameloop('always')
+      if (world.live) loop.start()
     }
     const later = () => {
       clearTimeout(timer)
@@ -55,7 +58,7 @@ export function Director() {
       world.dayGoal = currentTheme() === 'light' ? 1 : 0
       wake()
     }
-    const visible = () => (document.hidden ? setFrameloop('never') : wake())
+    const visible = () => (document.hidden ? loop.rest() : wake())
     const point = (e: PointerEvent) => {
       if (e.pointerType === 'mouse') m.last.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2, 0)
     }
@@ -77,7 +80,12 @@ export function Director() {
       removeEventListener('pointermove', point)
       document.removeEventListener('visibilitychange', visible)
     }
-  }, [camera, m, setFrameloop])
+  }, [camera, m])
+
+  // A new size or sharpness empties the canvas, so the picture is drawn again before anyone can see a gap.
+  useLayoutEffect(() => {
+    if (world.live) loop.now()
+  }, [size, ratio])
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05)
@@ -122,7 +130,7 @@ export function Director() {
     // Rest when nothing 3D is on the screen.
     const busy = s.weight > 0.0005 || shared.fuseOn || world.sparkPower > 0.01 || world.day !== world.dayGoal || Object.keys(world.boxes).some((n) => n !== 'about' && n !== 'street' && world.near(n, 0.3))
     m.idle = busy ? 0 : m.idle + dt
-    if (m.idle > 0.6) setFrameloop('never')
+    if (m.idle > 0.6) loop.rest()
   }, -4)
 
   return null
