@@ -1,7 +1,7 @@
-import { useMemo, useRef } from 'react'
+import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { BufferGeometry, Group, MeshStandardMaterial, Path, Shape, SphereGeometry, TorusGeometry } from 'three'
-import { services } from '../data/site'
+import type { services } from '../data/site'
 import { Glow, makeGlow } from './glow'
 import { forge, heatUniforms } from './heat'
 import { Kit, roundedRect } from './kit'
@@ -21,8 +21,8 @@ interface Made {
 type ServiceId = (typeof services)[number]['id']
 
 /** Six small objects, built from simple shapes: enamel for the body, brass for the details. */
-const build: Record<ServiceId, () => Made> = {
-  website: () => {
+const build: Record<ServiceId, () => Promise<Made>> = {
+  website: async () => {
     const e = new Kit()
     const m = new Kit()
     e.slab(roundedRect(2.05, 1.56, 0.14), 0.16, 0, 0, -0.1, RED, undefined, 0.03)
@@ -35,9 +35,9 @@ const build: Record<ServiceId, () => Made> = {
     const arrow = new Shape()
     ;[[0, 0], [0, -0.52], [0.13, -0.4], [0.22, -0.6], [0.31, -0.56], [0.22, -0.37], [0.39, -0.37]].forEach(([x, y], i) => (i ? arrow.lineTo(x, y) : arrow.moveTo(x, y)))
     m.slab(arrow, 0.08, 0.52, -0.16, 0.3, GOLD, undefined, 0.025)
-    return { enamel: e.build(), metal: m.build() }
+    return { enamel: await e.build(), metal: await m.build() }
   },
-  booking: () => {
+  booking: async () => {
     const e = new Kit()
     const m = new Kit()
     const b = new Shape()
@@ -50,9 +50,9 @@ const build: Record<ServiceId, () => Made> = {
     const tick = new Shape()
     ;[[-0.46, 0.08], [-0.3, 0.24], [-0.1, 0.03], [0.32, 0.47], [0.47, 0.32], [-0.1, -0.28]].forEach(([x, y], i) => (i ? tick.lineTo(x, y) : tick.moveTo(x, y)))
     m.slab(tick, 0.12, 0, 0, 0.23, GOLD, undefined, 0.03)
-    return { enamel: e.build(), metal: m.build() }
+    return { enamel: await e.build(), metal: await m.build() }
   },
-  maps: () => {
+  maps: async () => {
     const e = new Kit()
     const m = new Kit()
     for (let i = 0; i < 3; i++) {
@@ -69,9 +69,9 @@ const build: Record<ServiceId, () => Made> = {
     pin.holes.push(hole)
     e.slab(pin, 0.26, 0, 0.42, -0.14, RED, undefined, 0.055)
     m.add(new TorusGeometry(0.3, 0.05, 14, 44), GOLD, 0, 0.42, 0.17)
-    return { enamel: e.build(), metal: m.build() }
+    return { enamel: await e.build(), metal: await m.build() }
   },
-  upkeep: () => {
+  upkeep: async () => {
     const e = new Kit()
     const m = new Kit()
     for (let i = 0; i < 3; i++) {
@@ -81,9 +81,9 @@ const build: Record<ServiceId, () => Made> = {
       for (let k = 0; k < 5; k++) e.slab(roundedRect(0.055, 0.26, 0.027), 0.02, 0.22 + k * 0.13, y, 0.37, PALE)
     }
     for (const x of [-0.72, 0.72]) for (const y of [0.34, -0.34]) m.rod(0.06, 0.06, 0.2, x, y, -0.05, GOLD)
-    return { enamel: e.build(), metal: m.build() }
+    return { enamel: await e.build(), metal: await m.build() }
   },
-  ai: () => {
+  ai: async () => {
     const e = new Kit()
     const m = new Kit()
     const dots: [number, number, number, number][] = [[0, 0, 0.1, 0.38], [-0.88, 0.62, -0.1, 0.22], [0.86, 0.7, -0.15, 0.25], [0.94, -0.52, 0.1, 0.21], [-0.72, -0.72, 0.08, 0.26], [0.08, 1.02, -0.05, 0.16], [0.16, -1.0, -0.05, 0.17]]
@@ -96,9 +96,9 @@ const build: Record<ServiceId, () => Made> = {
       }
     })
     m.add(new TorusGeometry(0.46, 0.045, 12, 48), GOLD, 0, 0, 0.1, { rx: 0.5, ry: 0.35 })
-    return { enamel: e.build(), metal: m.build() }
+    return { enamel: await e.build(), metal: await m.build() }
   },
-  custom: () => {
+  custom: async () => {
     const e = new Kit()
     const m = new Kit()
     m.add(new TorusGeometry(0.44, 0.115, 18, 54), GOLD, 0, 0.62, 0)
@@ -106,25 +106,26 @@ const build: Record<ServiceId, () => Made> = {
     m.slab(roundedRect(0.42, 0.17, 0.03), 0.1, 0.27, -1.16, -0.05, GOLD, undefined, 0.015).slab(roundedRect(0.3, 0.15, 0.03), 0.1, 0.21, -0.88, -0.05, GOLD, undefined, 0.015)
     m.add(new SphereGeometry(0.12, 18, 12), GOLD, 0, -1.33, 0)
     e.add(new SphereGeometry(0.24, 28, 20), RED, 0, 0.62, 0, {}, [1, 1, 0.7])
-    return { enamel: e.build(), metal: m.build() }
+    return { enamel: await e.build(), metal: await m.build() }
   },
 }
 
-function Service({ id, index }: { id: ServiceId; index: number }) {
+export async function buildService(id: ServiceId) {
+  const heat = heatUniforms()
+  return {
+    heat,
+    shape: await build[id](),
+    enamel: forge(new MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.12 }), heat),
+    metal: forge(new MeshStandardMaterial({ vertexColors: true, roughness: 0.24, metalness: 1 }), heat),
+    halo: makeGlow('#ff4a12', 0, 0, 2.3),
+    warm: 0,
+    turn: -1.5,
+  }
+}
+
+export function Service({ id, index, parts }: { id: ServiceId; index: number; parts: Awaited<ReturnType<typeof buildService>> }) {
   const spin = useRef<Group>(null)
   const name = `service-${id}`
-  const parts = useMemo(() => {
-    const heat = heatUniforms()
-    return {
-      heat,
-      shape: build[id](),
-      enamel: forge(new MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.12 }), heat),
-      metal: forge(new MeshStandardMaterial({ vertexColors: true, roughness: 0.24, metalness: 1 }), heat),
-      halo: makeGlow('#ff4a12', 0, 0, 2.3),
-      warm: 0,
-      turn: -1.5,
-    }
-  }, [id])
 
   useFrame((_, delta) => {
     if (!spin.current || !world.near(name)) return
@@ -152,15 +153,5 @@ function Service({ id, index }: { id: ServiceId; index: number }) {
         <mesh geometry={parts.shape.metal} material={parts.metal} />
       </group>
     </Stage>
-  )
-}
-
-export function Icons() {
-  return (
-    <>
-      {services.map((s, i) => (
-        <Service key={s.id} id={s.id} index={i} />
-      ))}
-    </>
   )
 }

@@ -1,18 +1,22 @@
-import { Component, useState, type ReactNode } from 'react'
+import { Component, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Canvas, useThree } from '@react-three/fiber'
 import { PerformanceMonitor } from '@react-three/drei/core/PerformanceMonitor'
-import { NeutralToneMapping, PCFShadowMap, type Camera, type Scene, type WebGLRenderer } from 'three'
-import { useEffect } from 'react'
-import { Card } from './Card'
+import { NeutralToneMapping, PCFShadowMap, type Group } from 'three'
+import { projects, services } from '../data/site'
+import { currentTheme } from '../scripts/theme'
+import { buildCard, Card } from './Card'
 import { Director } from './Director'
-import { Doors } from './Doors'
-import { Icons } from './Icons'
+import { buildDoor, Door } from './Doors'
+import { backstage } from './Flame'
+import { buildService, Service } from './Icons'
 import { Lamp } from './Lamp'
 import { Lights } from './Lights'
 import { Sparks } from './Spark'
+import { idle, prepare } from './pace'
 import { Stage } from './Stage'
-import { Street } from './Street'
+import { buildStreet, Street } from './Street'
+import { openSurroundings } from './surroundings'
 import { FOV, DISTANCE, world, type Tier } from './world'
 
 /** If anything in the 3D world breaks, the page goes back to its still pictures. */
@@ -29,78 +33,104 @@ class Safety extends Component<{ onFail: () => void; children: ReactNode }> {
   }
 }
 
-/**
- * Prepares every material before it is needed, without blocking the page.
- * three has compileAsync for this, but it crashes if the graphics chip resets while it waits:
- * the renderer then forgets its programs. Here a forgotten program simply counts as done.
- */
-function prepare(gl: WebGLRenderer, scene: Scene, camera: Camera) {
-  const waiting = gl.compile(scene, camera)
-  return new Promise<void>((resolve) => {
-    const look = () => {
-      waiting.forEach((material) => {
-        const { currentProgram } = gl.properties.get(material) as { currentProgram?: { isReady(): boolean } }
-        if (!currentProgram || currentProgram.isReady()) waiting.delete(material)
-      })
-      if (waiting.size) setTimeout(look, 10)
-      else resolve()
-    }
-    look()
-  })
-}
-
-/** Shows the 3D once the first screen is ready to draw. */
-function Ready() {
+/** Shows a chapter in 3D only when it is ready. Until then the page keeps its still picture. */
+function Chapter({ name, onReady, onFail, children }: { name: string; onReady: () => void; onFail: () => void; children: ReactNode }) {
+  const group = useRef<Group>(null)
   const { gl, scene, camera } = useThree()
   useEffect(() => {
     let live = true
-    const show = () => {
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          if (live) document.documentElement.dataset.scene = 'on'
-        }),
-      )
-    }
-    prepare(gl, scene, camera).then(show)
+    prepare(gl, group.current!, camera, scene)
+      .then(() => {
+        if (!live) return
+        world.open(name)
+        onReady()
+      })
+      .catch(() => live && onFail())
     return () => {
       live = false
     }
-  }, [gl, scene, camera])
-  return null
+    // Runs once: a chapter never changes after it is built.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return <group ref={group}>{children}</group>
 }
 
-function World() {
-  // The first screen is built first. The rest follows while the visitor reads it.
-  const [part, setPart] = useState(0)
+/** The later chapters. Each one is built in small slices while the visitor reads. */
+const chapters: { name: string; build: () => Promise<ReactNode> }[] = [
+  { name: 'street', build: async () => <Street parts={await buildStreet()} /> },
+  ...projects.map((p, i) => ({ name: p.id, build: async () => <Door project={p} index={i} parts={await buildDoor(p, i)} /> })),
+  ...services.map((s, i) => ({ name: `service-${s.id}`, build: async () => <Service id={s.id} index={i} parts={await buildService(s.id)} /> })),
+  { name: 'card', build: async () => <Card parts={await buildCard()} /> },
+]
+
+/** Distance from the middle of the screen to a chapter, so the one the visitor needs next is built first. */
+function distance(name: string) {
+  const r = document.querySelector(`[data-stage="${name}"]`)?.getBoundingClientRect()
+  return r ? Math.max(0, r.top - innerHeight / 2, innerHeight / 2 - r.bottom) : Infinity
+}
+
+function World({ onLive, onFail }: { onLive: () => void; onFail: () => void }) {
+  const { gl, scene, camera } = useThree()
+  const first = useRef<Group>(null)
+  const [built, setBuilt] = useState<ReactNode[]>([])
+
   useEffect(() => {
-    if (part > 3) return
-    const id = setTimeout(() => setPart(part + 1), part === 0 ? 350 : 180)
-    return () => clearTimeout(id)
-  }, [part])
+    let live = true
+    let close = () => {}
+    const run = async () => {
+      // Reflections first: brass needs something to reflect.
+      const workshop = await openSurroundings(gl, world.full ? 256 : 128)
+      close = workshop.close
+      const side = currentTheme() === 'light' ? 1 : 0
+      world.surroundings[side] = scene.environment = await workshop.make(side === 1)
+      // Then the lamp and its flame. Drawing starts only when nothing has to be waited for.
+      const flame = backstage.current
+      if (flame) await prepare(gl, flame.scene, flame.camera, flame.scene, flame.target)
+      await prepare(gl, first.current!, camera, scene)
+      if (!live) return
+      world.live = true
+      world.open('hero')
+      onLive()
+      requestAnimationFrame(() => requestAnimationFrame(() => live && (document.documentElement.dataset.scene = 'on')))
+
+      const left = [...chapters]
+      while (left.length && live) {
+        await idle()
+        left.sort((a, b) => distance(a.name) - distance(b.name))
+        const { name, build } = left.shift()!
+        const node = await build()
+        if (!live) return
+        await new Promise<void>((done) => setBuilt((all) => [...all, <Chapter key={name} name={name} onReady={done} onFail={onFail}>{node}</Chapter>]))
+      }
+      // The other theme's reflections, so switching the theme never has to wait.
+      if (live) world.surroundings[1 - side] = await workshop.make(side === 0)
+    }
+    run().catch((error) => {
+      if (!live) return
+      console.warn('3D is off, still pictures are shown instead.', error)
+      onFail()
+    })
+    return () => {
+      live = false
+      close()
+    }
+    // Runs once for the whole visit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   return (
     <>
       <Director />
       <Lights />
-      <Stage name="hero" size={[4.6, 6.4]} tall={[3.5, 5.75]} shift={[0, -0.6]}>
-        <Lamp />
-      </Stage>
-      <Sparks />
-      <Ready />
-      {part > 0 && <Street />}
-      {part > 1 && <Doors />}
-      {part > 2 && <Icons />}
-      {part > 3 && <Card />}
-      {part > 3 && <Warm />}
+      <group ref={first}>
+        <Stage name="hero" size={[4.6, 6.4]} tall={[3.5, 5.75]} shift={[0, -0.6]}>
+          <Lamp />
+        </Stage>
+        <Sparks />
+      </group>
+      {built}
     </>
   )
-}
-
-function Warm() {
-  const { gl, scene, camera } = useThree()
-  useEffect(() => {
-    void prepare(gl, scene, camera)
-  }, [gl, scene, camera])
-  return null
 }
 
 export function mountScene(onFail: () => void) {
@@ -120,10 +150,12 @@ export function mountScene(onFail: () => void) {
   const best = Math.min(devicePixelRatio, world.full ? 2 : 1.5)
   function Shell() {
     const [ratio, setRatio] = useState(best)
+    const [loop, setLoop] = useState<'never' | 'always'>('never')
     return (
       <Safety onFail={fail}>
         <Canvas
           dpr={ratio}
+          frameloop={loop}
           shadows={world.full ? { type: PCFShadowMap, autoUpdate: false, needsUpdate: true } : false}
           camera={{ fov: FOV, near: 0.1, far: 80, position: [0, 0, DISTANCE] }}
           gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', toneMapping: NeutralToneMapping }}
@@ -143,7 +175,7 @@ export function mountScene(onFail: () => void) {
               world.slow += 1
               setRatio((r) => Math.max(0.85, r * 0.8))
             }} onIncline={() => setRatio((r) => Math.min(best, r * 1.15))} />
-          <World />
+          <World onLive={() => setLoop('always')} onFail={fail} />
         </Canvas>
       </Safety>
     )

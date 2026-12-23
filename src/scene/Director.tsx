@@ -1,10 +1,9 @@
 import { useEffect, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { MathUtils, PerspectiveCamera, Vector3, type WebGLRenderTarget } from 'three'
+import { MathUtils, PerspectiveCamera, Vector3 } from 'three'
 import { shared } from '../scripts/motion'
 import { currentTheme } from '../scripts/theme'
 import { STREET, type Pose } from './street-plan'
-import { makeSurroundings } from './surroundings'
 import { DISTANCE, ease, world } from './world'
 
 /** Smooth path through the camera stops (Catmull-Rom, with uneven spacing handled). */
@@ -30,9 +29,9 @@ function follow(poses: Pose[], p: number, position: Vector3, look: Vector3) {
 
 /** Reads the page, moves the camera, and stops all drawing when no 3D is on the screen. */
 export function Director() {
-  const { gl, scene, camera, setFrameloop } = useThree()
+  const { scene, camera, setFrameloop } = useThree()
   const m = useMemo(
-    () => ({ position: new Vector3(), look: new Vector3(), flat: new Vector3(), flatLook: new Vector3(), progress: 0, last: new Vector3(), idle: 0, started: false, env: [] as WebGLRenderTarget[], theme: '' }),
+    () => ({ position: new Vector3(), look: new Vector3(), flat: new Vector3(), flatLook: new Vector3(), progress: 0, last: new Vector3(), idle: 0, started: false }),
     [],
   )
 
@@ -46,7 +45,7 @@ export function Director() {
     }
     const wake = () => {
       m.idle = 0
-      if (!document.hidden) setFrameloop('always')
+      if (world.live && !document.hidden) setFrameloop('always')
     }
     const later = () => {
       clearTimeout(timer)
@@ -77,7 +76,6 @@ export function Director() {
       removeEventListener('themechange', theme)
       removeEventListener('pointermove', point)
       document.removeEventListener('visibilitychange', visible)
-      m.env.forEach((t) => t?.dispose())
     }
   }, [camera, m, setFrameloop])
 
@@ -88,8 +86,7 @@ export function Director() {
     world.day = Math.abs(world.dayGoal - world.day) < 0.002 ? world.dayGoal : ease(world.day, world.dayGoal, 9, dt)
 
     const side = world.dayGoal
-    if (!m.env[side]) m.env[side] = makeSurroundings(gl, side === 1)
-    scene.environment = m.env[side].texture
+    scene.environment = world.surroundings[side] ?? world.surroundings[1 - side]
     scene.environmentIntensity = world.dayGoal ? 0.95 : 0.8
 
     // Pointer: a gentle look around, and wind for the flame.

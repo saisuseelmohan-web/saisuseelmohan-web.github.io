@@ -8,6 +8,14 @@ import { laptops } from '../data/pictures'
 
 <section class="hero wrap" data-chapter="hero">
   <div class="stage hero__stage" data-stage="hero"><Still name="hero" sizes="(min-width: 1024px) 56vw, 100vw" /></div>
+  <script is:inline>
+    // This is the first picture on the screen, so it should not wait like the others.
+    document.querySelectorAll('[data-stage=hero] .still').forEach(function (picture) {
+      if (getComputedStyle(picture).display === 'none') return
+      picture.fetchPriority = 'high'
+      picture.loading = 'eager'
+    })
+  </script>
   <div class="hero__text">
     <h1 class="firelit" data-firelit>{hero.heading}</h1>
     <p class="lead">{hero.text}</p>

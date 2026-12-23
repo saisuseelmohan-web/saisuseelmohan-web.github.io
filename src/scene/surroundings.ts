@@ -1,4 +1,5 @@
-import { BackSide, Color, Mesh, MeshBasicMaterial, PlaneGeometry, PMREMGenerator, Scene, SphereGeometry, type WebGLRenderer } from 'three'
+import { BackSide, Color, Mesh, MeshBasicMaterial, OrthographicCamera, PlaneGeometry, PMREMGenerator, Scene, SphereGeometry, type Material, type WebGLRenderer, type WebGLRenderTarget } from 'three'
+import { breathe, prepare } from './pace'
 
 type Panel = [color: string, power: number, w: number, h: number, x: number, y: number, z: number]
 
@@ -23,24 +24,51 @@ const noon: Panel[] = [
   ['#fff3dc', 2.6, 9, 4, -1.5, -1.8, 7.5],
 ]
 
-export function makeSurroundings(gl: WebGLRenderer, day: boolean) {
-  const scene = new Scene()
-  const room = new Mesh(new SphereGeometry(9, 24, 16), new MeshBasicMaterial({ color: new Color(day ? '#e9cfae' : '#1c0b10').multiplyScalar(day ? 0.8 : 1), side: BackSide }))
-  scene.add(room)
-  for (const [color, power, w, h, x, y, z] of day ? noon : night) {
-    const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(color).multiplyScalar(power), side: 2, toneMapped: false }))
-    m.position.set(x, y, z)
-    m.lookAt(0, 0, 0)
-    scene.add(m)
-  }
+/** The parts of three's own generator that hold its blur shaders. They exist only after the first two calls. */
+interface Workshop {
+  _setSize?(size: number): void
+  _allocateTargets?(): WebGLRenderTarget
+  _blurMaterial?: Material | null
+  _ggxMaterial?: Material | null
+}
+
+/**
+ * Makes the reflections. The blur shaders are heavy, so they are compiled in the background first.
+ * Without that step the page would freeze for more than half a second on a phone.
+ */
+export async function openSurroundings(gl: WebGLRenderer, size: number) {
   const maker = new PMREMGenerator(gl)
-  const target = maker.fromScene(scene, 0.03, 0.1, 20)
-  maker.dispose()
-  scene.traverse((o) => {
-    if (o instanceof Mesh) {
-      o.geometry.dispose()
-      o.material.dispose()
+  const flat = new OrthographicCamera()
+  const { _setSize, _allocateTargets } = maker as unknown as Workshop
+  const spare = _setSize && _allocateTargets ? (_setSize.call(maker, size), _allocateTargets.call(maker)) : null
+  if (spare) {
+    const { _blurMaterial, _ggxMaterial } = maker as unknown as Workshop
+    for (const material of [_blurMaterial, _ggxMaterial]) if (material) await prepare(gl, new Mesh(new PlaneGeometry(), material), flat, null, spare)
+  }
+
+  const make = async (day: boolean) => {
+    const scene = new Scene()
+    scene.add(new Mesh(new SphereGeometry(9, 24, 16), new MeshBasicMaterial({ color: new Color(day ? '#e9cfae' : '#1c0b10').multiplyScalar(day ? 0.8 : 1), side: BackSide })))
+    for (const [color, power, w, h, x, y, z] of day ? noon : night) {
+      const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(color).multiplyScalar(power), side: 2, toneMapped: false }))
+      m.position.set(x, y, z)
+      m.lookAt(0, 0, 0)
+      scene.add(m)
     }
-  })
-  return target
+    if (spare) await prepare(gl, scene, flat, scene, spare)
+    await breathe(0)
+    const target = maker.fromScene(scene, 0.03, 0.1, 20, { size })
+    scene.traverse((o) => {
+      if (o instanceof Mesh) {
+        o.geometry.dispose()
+        o.material.dispose()
+      }
+    })
+    return target.texture
+  }
+  const close = () => {
+    maker.dispose()
+    spare?.dispose()
+  }
+  return { make, close }
 }

@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import {
   BufferAttribute,
@@ -23,6 +23,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { Glow, makeGlow, paintLight } from './glow'
 import { HASH, TO_SCREEN } from './glsl'
 import { Kit, displayFont, paint } from './kit'
+import { breathe } from './pace'
 import { STREET } from './street-plan'
 import { mix, step, world } from './world'
 
@@ -168,7 +169,7 @@ function roomMaterial(mirror: boolean) {
 
 const INK = '#7d1020'
 
-function buildings() {
+async function buildings() {
   const k = new Kit()
 
   // Clinic: two floors, sun shades, a small balcony and a water tank, as on many homes here.
@@ -256,22 +257,21 @@ function planter(k: Kit, x: number, z: number) {
   k.rod(0.13, 0.09, 0.2, x, 0.12, z, '#a8442a')
   for (let i = 0; i < 9; i++) {
     const a = i * 2.4
-    k.add(new ConeGeometry(0.035, 0.34, 4), i % 2 ? '#5d7a3a' : '#7c9447', x + Math.cos(a) * 0.07, 0.36, z + Math.sin(a) * 0.07, { rz: -Math.cos(a) * 0.5, rx: Math.sin(a) * 0.5 })
+    k.add(() => new ConeGeometry(0.035, 0.34, 4), i % 2 ? '#5d7a3a' : '#7c9447', x + Math.cos(a) * 0.07, 0.36, z + Math.sin(a) * 0.07, { rz: -Math.cos(a) * 0.5, rx: Math.sin(a) * 0.5 })
   }
 }
 
 function crate(k: Kit, x: number, z: number, fruit: string) {
   k.box(0.38, 0.2, 0.3, x, 0.24, z, '#a8713f')
-  for (let i = 0; i < 8; i++) k.add(new IcosahedronGeometry(0.062, 1), fruit, x - 0.135 + (i % 4) * 0.09, 0.355, z - 0.06 + Math.floor(i / 4) * 0.12)
+  for (let i = 0; i < 8; i++) k.add(() => new IcosahedronGeometry(0.062, 1), fruit, x - 0.135 + (i % 4) * 0.09, 0.355, z - 0.06 + Math.floor(i / 4) * 0.12)
 }
 
 function palm(k: Kit, x: number, z: number, height: number, lean: number) {
   const path = new CatmullRomCurve3([new Vector3(x, 0, z), new Vector3(x + lean * 0.25, height * 0.45, z), new Vector3(x + lean, height, z)])
-  k.add(new TubeGeometry(path, 14, 0.07, 7), '#8a6244')
+  k.add(() => new TubeGeometry(path, 14, 0.07, 7), '#8a6244')
   for (let i = 0; i < 11; i++) {
     const a = (i / 11) * Math.PI * 2 + 0.3
     const long = 1.25 + (i % 3) * 0.18
-    const positions: number[] = []
     const seg = 9
     const point = (t: number, side: number) => {
       const out = long * t
@@ -279,23 +279,27 @@ function palm(k: Kit, x: number, z: number, height: number, lean: number) {
       const w = side * 0.2 * Math.sin(Math.PI * Math.min(1, t * 1.06 + 0.06)) * (0.75 + 0.25 * (Math.round(t * seg) % 2))
       return [Math.cos(a) * out - Math.sin(a) * w, drop - Math.abs(w) * 0.55, Math.sin(a) * out + Math.cos(a) * w]
     }
-    for (let s = 0; s < seg; s++)
-      for (const side of [-1, 1]) {
-        const [a0, a1, b0, b1] = [point(s / seg, 0), point((s + 1) / seg, 0), point(s / seg, side), point((s + 1) / seg, side)]
-        positions.push(...a0, ...b0, ...a1, ...b0, ...b1, ...a1)
-      }
-    const g = new BufferGeometry()
-    g.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3))
-    g.computeVertexNormals()
-    k.add(g, i % 2 ? '#6f8a3f' : '#587337', x + lean, height, z)
+    const frond = () => {
+      const positions: number[] = []
+      for (let s = 0; s < seg; s++)
+        for (const side of [-1, 1]) {
+          const [a0, a1, b0, b1] = [point(s / seg, 0), point((s + 1) / seg, 0), point(s / seg, side), point((s + 1) / seg, side)]
+          positions.push(...a0, ...b0, ...a1, ...b0, ...b1, ...a1)
+        }
+      const g = new BufferGeometry()
+      g.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3))
+      g.computeVertexNormals()
+      return g
+    }
+    k.add(frond, i % 2 ? '#6f8a3f' : '#587337', x + lean, height, z)
   }
-  for (let i = 0; i < 4; i++) k.add(new SphereGeometry(0.075, 8, 6), '#8f5a2a', x + lean + Math.cos(i * 1.7) * 0.12, height - 0.1, z + Math.sin(i * 1.7) * 0.12)
+  for (let i = 0; i < 4; i++) k.add(() => new SphereGeometry(0.075, 8, 6), '#8f5a2a', x + lean + Math.cos(i * 1.7) * 0.12, height - 0.1, z + Math.sin(i * 1.7) * 0.12)
 }
 
 function tree(k: Kit, x: number, z: number, s: number) {
   k.rod(0.05 * s, 0.09 * s, 1.2 * s, x, 0.6 * s, z, '#6e4a35')
   const blobs = [[0, 1.55, 0, 0.55], [0.36, 1.36, 0.08, 0.38], [-0.36, 1.4, 0.05, 0.4], [0.12, 1.86, 0.02, 0.36], [-0.14, 1.2, 0.18, 0.32]]
-  blobs.forEach(([bx, by, bz, r], i) => k.add(new IcosahedronGeometry(r * s, 2), i % 2 ? '#6f8a3f' : '#5f7b39', x + bx * s, by * s, z + bz * s))
+  blobs.forEach(([bx, by, bz, r], i) => k.add(() => new IcosahedronGeometry(r * s, 2), i % 2 ? '#6f8a3f' : '#5f7b39', x + bx * s, by * s, z + bz * s))
 }
 
 /** A parked auto-rickshaw, built from a few simple shapes. */
@@ -309,10 +313,10 @@ function auto(k: Kit, x: number, z: number) {
   roof.lineTo(0.35, 0.54); roof.lineTo(0.22, 0.92); roof.lineTo(-0.2, 0.94); roof.lineTo(-0.2, 0.52)
   k.slab(roof, 0.5, x, 0, z - 0.25, '#3b2a26', undefined, 0.015)
   k.add(new TorusGeometry(0.1, 0.045, 8, 18), '#241a18', x - 0.3, 0.14, z + 0.24).add(new TorusGeometry(0.1, 0.045, 8, 18), '#241a18', x - 0.3, 0.14, z - 0.24).add(new TorusGeometry(0.1, 0.045, 8, 18), '#241a18', x + 0.36, 0.14, z)
-  k.add(new SphereGeometry(0.055, 12, 10), '#fff3df', x + 0.5, 0.42, z)
+  k.add(() => new SphereGeometry(0.055, 12, 10), '#fff3df', x + 0.5, 0.42, z)
 }
 
-function farHills() {
+async function farHills() {
   const k = new Kit()
   let seed = 7
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
@@ -348,86 +352,91 @@ const signs = [
 
 export const DOORS: [number, number, number][] = [[C + 0.3, 0.95, 1.05], [S, 1.0, 1.0], [H, 0.95, 1.35]]
 
-export function Street() {
+/** Everything the street needs, made in small slices. */
+export async function buildStreet() {
+  const body = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })
+  const far = new MeshLambertMaterial({ vertexColors: true, fog: false })
+  const rooms = roomMaterial(false)
+  const wet = roomMaterial(true)
+  const plates: MeshBasicMaterial[] = []
+  for (const s of signs) {
+    await breathe()
+    plates.push(new MeshBasicMaterial({ map: sign(s.text, s.w, s.h), color: '#555' }))
+  }
+  const road = new ShaderMaterial({
+    ...paintLight,
+    transparent: false,
+    depthWrite: false,
+    uniforms: { uDay: { value: 0 }, uLamps: { value: new Vector3() } },
+    vertexShader: /* glsl */ `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+    fragmentShader: /* glsl */ `
+      varying vec3 vP; uniform float uDay; uniform vec3 uLamps; ${HASH}${TO_SCREEN}
+      float door(vec2 p, float x, float w){ // light that falls out of an open door and spreads
+        float d = max(p.y - .1, 0.); float spread = w + d * .62;
+        return exp(-pow(abs(p.x - x) / spread, 2.6)) * exp(-d * .55); }
+      void main(){
+        vec2 p = vP.xz; // x along the street, z towards the viewer
+        float grain = fbm2(p * vec2(5., 9.)), wide = fbm2(p * .7 + 3.);
+        float wet = smoothstep(.42, .62, wide);
+        vec3 night = mix(vec3(.030, .017, .026), vec3(.016, .010, .017), wet) * (.7 + grain * .6);
+        vec3 noon = mix(vec3(.80, .56, .36), vec3(.72, .48, .30), wide) * (.86 + grain * .22);
+        float pool = door(p, ${(C + 0.3).toFixed(2)}, .8) * uLamps.x + door(p, ${S.toFixed(2)}, 1.) * uLamps.y + door(p, ${H.toFixed(2)}, 1.15) * uLamps.z;
+        for (int i = 0; i < 4; i++) { float x = i == 0 ? -6.31 : i == 1 ? -1.76 : i == 2 ? 3.06 : 8.34;
+          float on = i == 0 ? uLamps.x : i == 1 ? max(uLamps.x, uLamps.y) * .9 : uLamps.z; pool += .42 * on * exp(-dot((p - vec2(x, 1.3)) * vec2(.95, 1.15), (p - vec2(x, 1.3)) * vec2(.95, 1.15))); }
+        night += vec3(1., .33, .075) * pool * (.10 + .22 * grain + .10 * wet);
+        noon += vec3(.12, .05, .0) * pool;
+        vec3 c = toScreen(mix(night, noon, uDay));
+        float fade = smoothstep(7.6, 2.6, p.y) * smoothstep(15., 9.5, abs(p.x - .5)) * smoothstep(-7., -5., p.y);
+        c += (hash12(gl_FragCoord.xy) - .5) / 255.;
+        gl_FragColor = vec4(c, 1.) * fade;
+      }`,
+  })
+  const sky = new ShaderMaterial({
+    ...paintLight,
+    uniforms: { uDay: { value: 0 } },
+    vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv; uniform float uDay; ${HASH}${TO_SCREEN}
+      void main(){
+        float y = vUv.y;
+        float haze = exp(-pow(max(y - .3, 0.) / .19, 1.25));
+        vec3 night = mix(vec3(.026, .011, .034), vec3(.24, .058, .06), haze);
+        vec3 noon = mix(vec3(.98, .84, .66), vec3(1., .66, .42), haze);
+        float a = smoothstep(1., .55, y) * smoothstep(.0, .5, vUv.x) * smoothstep(1., .5, vUv.x);
+        a = mix(a * .95, a * .85, uDay);
+        vec3 c = toScreen(mix(night, noon, uDay)) + (hash12(gl_FragCoord.xy) - .5) / 200.;
+        gl_FragColor = vec4(c * a, a);
+      }`,
+  })
+  const bulbs = new MeshBasicMaterial({ color: '#ffd9a0' })
+  const halos = [0, 1, 2].map(() => makeGlow('#ff7a2a', 0, 0, 2.2))
+  const posts = lampPosts.map(() => makeGlow('#ff9a45', 0, 0, 2.6))
+  const slats = paint(16, 256, (c, w, h) => {
+    for (let y = 0; y < h; y += 16) {
+      const g = c.createLinearGradient(0, y, 0, y + 16)
+      g.addColorStop(0, '#d8cfc6'); g.addColorStop(0.7, '#a89c92'); g.addColorStop(1, '#5e534c')
+      c.fillStyle = g
+      c.fillRect(0, y, w, 16)
+    }
+  })
+  return {
+    body, far, rooms, wet, plates, road, sky, bulbs, halos, posts,
+    shutter: new MeshLambertMaterial({ map: slats }),
+    town: await buildings(), hills: await farHills(), glass: paneGeometry(),
+  }
+}
+
+export function Street({ parts: m }: { parts: Awaited<ReturnType<typeof buildStreet>> }) {
   const root = useRef<Group>(null)
   const shutter = useRef<Mesh>(null)
   const gl = useThree((s) => s.gl)
-
-  const m = useMemo(() => {
-    const body = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })
-    const far = new MeshLambertMaterial({ vertexColors: true, fog: false })
-    const rooms = roomMaterial(false)
-    const wet = roomMaterial(true)
-    const plates = signs.map((s) => new MeshBasicMaterial({ map: sign(s.text, s.w, s.h), color: '#555' }))
-    const road = new ShaderMaterial({
-      ...paintLight,
-      transparent: false,
-      depthWrite: false,
-      uniforms: { uDay: { value: 0 }, uLamps: { value: new Vector3() } },
-      vertexShader: /* glsl */ `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-      fragmentShader: /* glsl */ `
-        varying vec3 vP; uniform float uDay; uniform vec3 uLamps; ${HASH}${TO_SCREEN}
-        float door(vec2 p, float x, float w){ // light that falls out of an open door and spreads
-          float d = max(p.y - .1, 0.); float spread = w + d * .62;
-          return exp(-pow(abs(p.x - x) / spread, 2.6)) * exp(-d * .55); }
-        void main(){
-          vec2 p = vP.xz; // x along the street, z towards the viewer
-          float grain = fbm2(p * vec2(5., 9.)), wide = fbm2(p * .7 + 3.);
-          float wet = smoothstep(.42, .62, wide);
-          vec3 night = mix(vec3(.030, .017, .026), vec3(.016, .010, .017), wet) * (.7 + grain * .6);
-          vec3 noon = mix(vec3(.80, .56, .36), vec3(.72, .48, .30), wide) * (.86 + grain * .22);
-          float pool = door(p, ${(C + 0.3).toFixed(2)}, .8) * uLamps.x + door(p, ${S.toFixed(2)}, 1.) * uLamps.y + door(p, ${H.toFixed(2)}, 1.15) * uLamps.z;
-          for (int i = 0; i < 4; i++) { float x = i == 0 ? -6.31 : i == 1 ? -1.76 : i == 2 ? 3.06 : 8.34;
-            float on = i == 0 ? uLamps.x : i == 1 ? max(uLamps.x, uLamps.y) * .9 : uLamps.z; pool += .42 * on * exp(-dot((p - vec2(x, 1.3)) * vec2(.95, 1.15), (p - vec2(x, 1.3)) * vec2(.95, 1.15))); }
-          night += vec3(1., .33, .075) * pool * (.10 + .22 * grain + .10 * wet);
-          noon += vec3(.12, .05, .0) * pool;
-          vec3 c = toScreen(mix(night, noon, uDay));
-          float fade = smoothstep(7.6, 2.6, p.y) * smoothstep(15., 9.5, abs(p.x - .5)) * smoothstep(-7., -5., p.y);
-          c += (hash12(gl_FragCoord.xy) - .5) / 255.;
-          gl_FragColor = vec4(c, 1.) * fade;
-        }`,
-    })
-    const sky = new ShaderMaterial({
-      ...paintLight,
-      uniforms: { uDay: { value: 0 } },
-      vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-      fragmentShader: /* glsl */ `
-        varying vec2 vUv; uniform float uDay; ${HASH}${TO_SCREEN}
-        void main(){
-          float y = vUv.y;
-          float haze = exp(-pow(max(y - .3, 0.) / .19, 1.25));
-          vec3 night = mix(vec3(.026, .011, .034), vec3(.24, .058, .06), haze);
-          vec3 noon = mix(vec3(.98, .84, .66), vec3(1., .66, .42), haze);
-          float a = smoothstep(1., .55, y) * smoothstep(.0, .5, vUv.x) * smoothstep(1., .5, vUv.x);
-          a = mix(a * .95, a * .85, uDay);
-          vec3 c = toScreen(mix(night, noon, uDay)) + (hash12(gl_FragCoord.xy) - .5) / 200.;
-          gl_FragColor = vec4(c * a, a);
-        }`,
-    })
-    const bulbs = new MeshBasicMaterial({ color: '#ffd9a0' })
-    const halos = [0, 1, 2].map(() => makeGlow('#ff7a2a', 0, 0, 2.2))
-    const posts = lampPosts.map(() => makeGlow('#ff9a45', 0, 0, 2.6))
-    const slats = paint(16, 256, (c, w, h) => {
-      for (let y = 0; y < h; y += 16) {
-        const g = c.createLinearGradient(0, y, 0, y + 16)
-        g.addColorStop(0, '#d8cfc6'); g.addColorStop(0.7, '#a89c92'); g.addColorStop(1, '#5e534c')
-        c.fillStyle = g
-        c.fillRect(0, y, w, 16)
-      }
-    })
-    return {
-      body, far, rooms, wet, plates, road, sky, bulbs, halos, posts,
-      shutter: new MeshLambertMaterial({ map: slats }),
-      town: buildings(), hills: farHills(), glass: paneGeometry(),
-    }
-  }, [])
 
   useFrame(() => {
     const g = root.current
     if (!g) return
     const { street, unit, height } = world
     const seen = g.visible
-    g.visible = street.weight > 0.001
+    g.visible = street.weight > 0.001 && world.ready.has('street')
     // The shadows are worked out once, when the street comes into view.
     if (g.visible && !seen) gl.shadowMap.needsUpdate = true
     g.position.set(0, -(street.top + height / 2) * unit + STREET.y, 0)

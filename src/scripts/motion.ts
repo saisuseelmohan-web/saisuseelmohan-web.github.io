@@ -6,7 +6,7 @@ import Lenis from 'lenis'
 /** Values the page shares with the 3D scene. */
 export const shared = { fuse: 0, fuseX: 0, fuseY: 0, fuseOn: false }
 
-export function startMotion() {
+export async function startMotion() {
   gsap.registerPlugin(ScrollTrigger, SplitText)
 
   // Smooth wheel scrolling on computers. Phones keep their own natural scrolling.
@@ -17,9 +17,18 @@ export function startMotion() {
     gsap.ticker.lagSmoothing(0)
   }
 
-  heatHeadings()
-  walkStreet()
-  burnFuse()
+  // One small job at a time, so the page can react to a tap in between.
+  for (const job of [walkStreet, burnFuse, growFlames, heatHeadings]) {
+    await quiet()
+    job()
+  }
+  document.fonts.ready.then(() => ScrollTrigger.refresh())
+}
+
+const quiet = () => new Promise<void>((done) => ('requestIdleCallback' in window ? requestIdleCallback(() => done(), { timeout: 300 }) : setTimeout(done, 16)))
+
+/** The small flames beside each list light up one after another. */
+function growFlames() {
   document.querySelectorAll('.points').forEach((list) => {
     gsap.from(list.querySelectorAll('svg'), {
       scale: 0,
@@ -30,7 +39,6 @@ export function startMotion() {
       scrollTrigger: { trigger: list, start: 'top 78%', once: true },
     })
   })
-  document.fonts.ready.then(() => ScrollTrigger.refresh())
 }
 
 /** Headings arrive like hot metal: each word glows, then cools to the text colour. */

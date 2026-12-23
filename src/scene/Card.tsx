@@ -5,6 +5,7 @@ import { contact, site, words } from '../data/site'
 import { Glow, makeGlow } from './glow'
 import { forge, heatUniforms } from './heat'
 import { bodyFont, displayFont, Kit, paint, roundedRect } from './kit'
+import { breathe } from './pace'
 import { Stage } from './Stage'
 import { ease, mix, step, world } from './world'
 
@@ -77,14 +78,14 @@ const back: Draw = (c, ink, soft) => {
 function face(draw: Draw) {
   const color = paint(PX, PY, (c, w, h) => {
     const g = c.createLinearGradient(0, 0, w, h)
-    g.addColorStop(0, '#5c0c1e')
-    g.addColorStop(1, '#3a0913')
+    g.addColorStop(0, '#8f0d33')
+    g.addColorStop(1, '#4f0720')
     c.fillStyle = g
     c.fillRect(0, 0, w, h)
     draw(c, '#ffd07a', '#ffe9cc')
   })
   const mask = paint(PX, PY, (c, w, h) => {
-    c.fillStyle = 'rgb(0,120,60)'
+    c.fillStyle = 'rgb(0,170,0)'
     c.fillRect(0, 0, w, h)
     draw(c, 'rgb(0,62,245)', '#000')
   })
@@ -92,30 +93,33 @@ function face(draw: Draw) {
   return { color, mask }
 }
 
-export function Card() {
+/** Everything the card needs, made in small slices. */
+export async function buildCard() {
+  const heat = heatUniforms()
+  const make = async (draw: Draw) => {
+    await breathe()
+    const { color, mask } = face(draw)
+    return forge(new MeshStandardMaterial({ map: color, metalnessMap: mask, roughnessMap: mask, metalness: 1, roughness: 1 }), heat, 1.5)
+  }
+  const edge = new Kit()
+  edge.slab(roundedRect(CW - 0.02, CH - 0.02, 0.12), 0.05, 0, 0, -0.025, '#e2a548', undefined, 0.012)
+  return {
+    heat,
+    front: await make(front),
+    back: await make(back),
+    body: await edge.build(),
+    edge: forge(new MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 0.25 }), heat, 1.5),
+    halo: makeGlow('#ff4a12', 0, 0, 2.2),
+    shade: makeGlow('#5a1408', 0, 1, 1.7),
+  }
+}
+
+export function Card({ parts }: { parts: Awaited<ReturnType<typeof buildCard>> }) {
   const camera = useThree((s) => s.camera)
   const spin = useRef<Group>(null)
   const frontMesh = useRef<Mesh>(null)
   const backMesh = useRef<Mesh>(null)
   const motion = useMemo(() => ({ turn: 0, goal: 0, tilt: 0, drag: false, x: 0, y: 0, moved: 0, base: 0, speed: 0 }), [])
-  const parts = useMemo(() => {
-    const heat = heatUniforms()
-    const make = (draw: Draw) => {
-      const { color, mask } = face(draw)
-      return forge(new MeshStandardMaterial({ map: color, metalnessMap: mask, roughnessMap: mask, metalness: 1, roughness: 1 }), heat, 1.5)
-    }
-    const edge = new Kit()
-    edge.slab(roundedRect(CW - 0.02, CH - 0.02, 0.12), 0.05, 0, 0, -0.025, '#e2a548', undefined, 0.012)
-    return {
-      heat,
-      front: make(front),
-      back: make(back),
-      body: edge.build(),
-      edge: forge(new MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 0.25 }), heat, 1.5),
-      halo: makeGlow('#ff4a12', 0, 0, 2.2),
-      shade: makeGlow('#5a1408', 0, 1, 1.7),
-    }
-  }, [])
 
   useEffect(() => {
     const stage = document.querySelector<HTMLElement>('[data-stage=card]')

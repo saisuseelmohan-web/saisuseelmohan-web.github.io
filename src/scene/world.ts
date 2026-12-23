@@ -1,4 +1,4 @@
-import { MathUtils, Vector2, Vector3 } from 'three'
+import { MathUtils, Vector2, Vector3, type Texture } from 'three'
 
 /**
  * The page and the 3D world share one ruler: at depth 0, one page pixel is always `unit` world units.
@@ -47,6 +47,17 @@ class World {
   /** Goes up each time the device cannot keep up. */
   slow = 0
   canvas: HTMLElement | null = null
+  /** True once the first screen is ready to draw. Nothing is drawn before that. */
+  live = false
+  /** Reflections for night and day. */
+  surroundings: [Texture | null, Texture | null] = [null, null]
+  /** Chapters whose 3D is ready. Until then the page shows the still picture of that chapter. */
+  ready = new Set<string>()
+
+  open(name: string) {
+    this.ready.add(name)
+    document.querySelector(`[data-stage="${name}"]`)?.setAttribute('data-ready', '')
+  }
 
   get full() {
     return this.tier === 'full'

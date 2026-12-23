@@ -15,6 +15,7 @@ import {
   type ColorRepresentation,
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { breathe } from './pace'
 
 interface Turn {
   rx?: number
@@ -22,44 +23,58 @@ interface Turn {
   rz?: number
 }
 
-/** Collects many simple shapes, each with its own colour, and joins them into one fast object. */
+/**
+ * Collects many simple shapes, each with its own colour, and joins them into one fast object.
+ * Nothing is worked out until build(), which does it in small slices so the page never freezes.
+ */
 export class Kit {
-  private parts: BufferGeometry[] = []
+  private steps: (() => BufferGeometry)[] = []
   private m = new Matrix4()
   private c = new Color()
 
-  add(geometry: BufferGeometry, color: ColorRepresentation, x = 0, y = 0, z = 0, turn: Turn = {}, scale: [number, number, number] = [1, 1, 1]) {
+  add(shape: BufferGeometry | (() => BufferGeometry), color: ColorRepresentation, x = 0, y = 0, z = 0, turn: Turn = {}, scale: [number, number, number] = [1, 1, 1]) {
+    this.steps.push(() => this.place(shape instanceof Function ? shape() : shape, color, x, y, z, turn, scale))
+    return this
+  }
+
+  private place(geometry: BufferGeometry, color: ColorRepresentation, x: number, y: number, z: number, turn: Turn, scale: [number, number, number]) {
     const g = geometry.index ? geometry.toNonIndexed() : geometry
     this.m.compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(turn.rx ?? 0, turn.ry ?? 0, turn.rz ?? 0)), new Vector3(...scale))
     g.applyMatrix4(this.m)
     const n = g.attributes.position.count
     const colors = new Float32Array(n * 3)
     this.c.set(color)
-    for (let i = 0; i < n; i++) colors.set([this.c.r, this.c.g, this.c.b], i * 3)
+    for (let i = 0; i < colors.length; i += 3) {
+      colors[i] = this.c.r
+      colors[i + 1] = this.c.g
+      colors[i + 2] = this.c.b
+    }
     g.setAttribute('color', new BufferAttribute(colors, 3))
     for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(name)) g.deleteAttribute(name)
-    this.parts.push(g)
-    return this
+    return g
   }
 
   box(w: number, h: number, d: number, x: number, y: number, z: number, color: ColorRepresentation, turn?: Turn) {
-    return this.add(new BoxGeometry(w, h, d), color, x, y, z, turn)
+    return this.add(() => new BoxGeometry(w, h, d), color, x, y, z, turn)
   }
 
   rod(r1: number, r2: number, h: number, x: number, y: number, z: number, color: ColorRepresentation, turn?: Turn, sides = 14) {
-    return this.add(new CylinderGeometry(r1, r2, h, sides), color, x, y, z, turn)
+    return this.add(() => new CylinderGeometry(r1, r2, h, sides), color, x, y, z, turn)
   }
 
   slab(shape: Shape, depth: number, x: number, y: number, z: number, color: ColorRepresentation, turn?: Turn, bevel = 0) {
-    const g = new ExtrudeGeometry(shape, { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3, curveSegments: 20 })
-    return this.add(g, color, x, y, z, turn)
+    return this.add(() => new ExtrudeGeometry(shape, { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3, curveSegments: 20 }), color, x, y, z, turn)
   }
 
-  build() {
-    const g = mergeGeometries(this.parts, false)
-    this.parts.forEach((p) => p.dispose())
-    this.parts = []
-    return g
+  async build() {
+    const parts: BufferGeometry[] = []
+    for (const step of this.steps) {
+      await breathe()
+      parts.push(step())
+    }
+    this.steps = []
+    await breathe()
+    return mergeGeometries(parts, false)
   }
 }
 

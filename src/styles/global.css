@@ -191,7 +191,7 @@ html[data-scene='on'] #scene {
   object-fit: contain;
   transition: opacity 0.6s ease;
 }
-html[data-scene='on'] .still {
+html[data-scene='on'] [data-ready] .still {
   opacity: 0;
 }
 /* The glow in a still picture fades out before the edge of its box */

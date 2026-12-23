@@ -1,5 +1,5 @@
-import { useMemo, useRef } from 'react'
-import { useFrame, useThree } from '@react-three/fiber'
+import { useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
 import {
   BufferAttribute,
   DoubleSide,
@@ -15,15 +15,14 @@ import {
   ShapeGeometry,
   SphereGeometry,
   SRGBColorSpace,
-  Texture,
-  TextureLoader,
   TorusGeometry,
 } from 'three'
 import { laptops, phones } from '../data/pictures'
-import { projects, type Project } from '../data/site'
+import type { Project } from '../data/site'
 import { Glow, makeGlow, paintLight } from './glow'
 import { HASH, TO_SCREEN } from './glsl'
 import { Kit, paint, roundedRect } from './kit'
+import { breathe, picture } from './pace'
 import { Stage } from './Stage'
 import { mix, step, world } from './world'
 
@@ -66,7 +65,7 @@ function ring(k: Kit, x: number, y: number, z: number) {
 }
 
 /** Three different doors, one for each clinic. */
-function makeDoor(kind: number) {
+async function makeDoor(kind: number) {
   const frame = new Kit()
   const frameMetal = new Kit()
   const leaf = new Kit()
@@ -120,10 +119,10 @@ function makeDoor(kind: number) {
     leafMetal.rod(0.026, 0.026, 1.1, half - 0.17, 2, 0.1, BRASS)
   }
   if (kind === 0) frameMetal.add(new SphereGeometry(0.09, 16, 12), BRASS, 0, FLOOR + H + 0.32, 0.1)
-  return { frame: frame.build(), frameMetal: frameMetal.build(), leaf: leaf.build(), leafMetal: leafMetal.build() }
+  return { frame: await frame.build(), frameMetal: await frameMetal.build(), leaf: await leaf.build(), leafMetal: await leafMetal.build() }
 }
 
-/** A flat rounded screen whose picture always fills it from the top. */
+/** A flat rounded screen whose picture always fills it from the top. Loaded pictures start at the top left. */
 function screen(w: number, h: number, r: number, picture: { width: number; height: number }) {
   const g = new ShapeGeometry(roundedRect(w, h, r), 12)
   const p = g.attributes.position
@@ -131,7 +130,7 @@ function screen(w: number, h: number, r: number, picture: { width: number; heigh
   const seen = Math.min(1, h / w / (picture.height / picture.width))
   for (let i = 0; i < p.count; i++) {
     uv[i * 2] = p.getX(i) / w + 0.5
-    uv[i * 2 + 1] = 1 - (0.5 - p.getY(i) / h) * seen
+    uv[i * 2 + 1] = (0.5 - p.getY(i) / h) * seen
   }
   g.setAttribute('uv', new BufferAttribute(uv, 2))
   return g
@@ -139,7 +138,7 @@ function screen(w: number, h: number, r: number, picture: { width: number; heigh
 
 const LID = { w: 3.62, h: 2.36 }
 
-function machines() {
+async function machines() {
   const base = new Kit()
   base.slab(roundedRect(LID.w, 2.36, 0.13), 0.075, 0, 0, 0, '#c9bdb4', { rx: -Math.PI / 2 }, 0.018)
   base.slab(roundedRect(1.15, 0.7, 0.05), 0.004, 0, 0.096, 0.72, '#b5a89f', { rx: -Math.PI / 2 })
@@ -153,7 +152,7 @@ function machines() {
   phone.box(0.012, 0.2, 0.04, 0.515, 0.35, -0.01, '#a89b92')
   const face = new ShapeGeometry(roundedRect(0.99, 2.05, 0.15), 12)
   face.translate(0, 0, 0.0425)
-  return { base: base.build(), lid: lid.build(), bezel, phone: phone.build(), face }
+  return { base: await base.build(), lid: await lid.build(), bezel, phone: await phone.build(), face }
 }
 
 const keys = () =>
@@ -209,8 +208,40 @@ const spillShader = {
     }`,
 }
 
-function DoorStage({ project, index, shared }: { project: Project; index: number; shared: ReturnType<typeof useShared> }) {
-  const gl = useThree((s) => s.gl)
+let sharedParts: ReturnType<typeof makeShared> | undefined
+
+/** Everything one door needs, made in small slices. */
+export async function buildDoor(project: Project, index: number) {
+  const shared = await (sharedParts ??= makeShared())
+  const door = await makeDoor(index)
+  const load = async (src: string) => {
+    const t = await picture(src)
+    t.colorSpace = SRGBColorSpace
+    t.anisotropy = 8
+    return new MeshBasicMaterial({ map: t, toneMapped: false })
+  }
+  const wide = laptops[project.id]
+  const tall = phones[project.id]
+  const uniforms = { uDay: { value: 0 }, uOpen: { value: 0 }, uArch: { value: index === 0 ? 1 : 0 } }
+  const [wideScreen, tallScreen] = await Promise.all([load(wide.src), load(tall.src)])
+  await breathe()
+  return {
+    shared,
+    door,
+    wide: wideScreen,
+    tall: tallScreen,
+    wideShape: screen(LID.w - 0.16, LID.h - 0.19, 0.05, wide),
+    tallShape: screen(0.91, 1.97, 0.115, tall),
+    room: new ShaderMaterial({ ...roomShader, uniforms }),
+    spill: new ShaderMaterial({ ...paintLight, ...spillShader, uniforms }),
+    halo: makeGlow('#ff5a18', 0, 0, 2.2),
+    shadeA: makeGlow('#200604', 0, 1, 1.35),
+    shadeB: makeGlow('#200604', 0, 1, 1.35),
+    uniforms,
+  }
+}
+
+export function Door({ project, index, parts }: { project: Project; index: number; parts: Awaited<ReturnType<typeof buildDoor>> }) {
   const left = useRef<Group>(null)
   const right = useRef<Group>(null)
   const gear = useRef<Group>(null)
@@ -219,30 +250,6 @@ function DoorStage({ project, index, shared }: { project: Project; index: number
   const shadeA = useRef<Mesh>(null)
   const shadeB = useRef<Mesh>(null)
   const side = index % 2 ? -1 : 1
-  const parts = useMemo(() => {
-    const load = (src: string) => {
-      const t: Texture = new TextureLoader().load(src, () => gl.initTexture(t))
-      t.colorSpace = SRGBColorSpace
-      t.anisotropy = 8
-      return t
-    }
-    const wide = laptops[project.id]
-    const tall = phones[project.id]
-    const uniforms = { uDay: { value: 0 }, uOpen: { value: 0 }, uArch: { value: index === 0 ? 1 : 0 } }
-    return {
-      door: makeDoor(index),
-      wide: new MeshBasicMaterial({ map: load(wide.src), toneMapped: false }),
-      tall: new MeshBasicMaterial({ map: load(tall.src), toneMapped: false }),
-      wideShape: screen(LID.w - 0.16, LID.h - 0.19, 0.05, wide),
-      tallShape: screen(0.91, 1.97, 0.115, tall),
-      room: new ShaderMaterial({ ...roomShader, uniforms }),
-      spill: new ShaderMaterial({ ...paintLight, ...spillShader, uniforms }),
-      halo: makeGlow('#ff5a18', 0, 0, 2.2),
-      shadeA: makeGlow('#200604', 0, 1, 1.35),
-      shadeB: makeGlow('#200604', 0, 1, 1.35),
-      uniforms,
-    }
-  }, [gl, index, project.id])
 
   useFrame(() => {
     if (!gear.current || !left.current || !right.current || !lid.current || !phone.current || !world.near(project.id)) return
@@ -283,6 +290,7 @@ function DoorStage({ project, index, shared }: { project: Project; index: number
     p.rotation.set(0.02 - world.pointer.y * 0.06, -side * mix(1.4, 0.24, late) + world.pointer.x * 0.12 - sway, side * -0.03)
   })
 
+  const { shared } = parts
   const { solid, brass, dark, shell, glass, machine, keyboard } = shared
   const leaf = (
     <group>
@@ -332,31 +340,18 @@ function DoorStage({ project, index, shared }: { project: Project; index: number
   )
 }
 
-function useShared() {
-  return useMemo(() => {
-    const floor = new PlaneGeometry(9, 4.6)
-    floor.rotateX(-Math.PI / 2)
-    floor.translate(0, 0, 1.9)
-    return {
-      floor,
-      machine: machines(),
-      solid: new MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0, side: DoubleSide }),
-      brass: new MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 1 }),
-      shell: new MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.85 }),
-      dark: new MeshStandardMaterial({ color: '#0c0708', roughness: 0.25, metalness: 0.2 }),
-      glass: new MeshStandardMaterial({ color: '#ffd9b0', roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.22, depthWrite: false, side: DoubleSide }),
-      keyboard: new MeshStandardMaterial({ map: keys(), roughness: 0.7, metalness: 0.1 }),
-    }
-  }, [])
-}
-
-export function Doors() {
-  const shared = useShared()
-  return (
-    <>
-      {projects.map((p, i) => (
-        <DoorStage key={p.id} project={p} index={i} shared={shared} />
-      ))}
-    </>
-  )
+async function makeShared() {
+  const floor = new PlaneGeometry(9, 4.6)
+  floor.rotateX(-Math.PI / 2)
+  floor.translate(0, 0, 1.9)
+  return {
+    floor,
+    machine: await machines(),
+    solid: new MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0, side: DoubleSide }),
+    brass: new MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 1 }),
+    shell: new MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.85 }),
+    dark: new MeshStandardMaterial({ color: '#0c0708', roughness: 0.25, metalness: 0.2 }),
+    glass: new MeshStandardMaterial({ color: '#ffd9b0', roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.22, depthWrite: false, side: DoubleSide }),
+    keyboard: new MeshStandardMaterial({ map: keys(), roughness: 0.7, metalness: 0.1 }),
+  }
 }

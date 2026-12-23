@@ -20,7 +20,7 @@ export function Stage({ name, size, tall, shift = [0, 0], children }: Props) {
     const g = group.current
     const box = world.boxes[name]
     if (!g || !box) return
-    g.visible = world.near(name) && world.street.weight < 0.92
+    g.visible = world.ready.has(name) && world.near(name) && world.street.weight < 0.92
     const [w, h] = world.portrait && tall ? tall : size
     const scale = Math.min(box.w / w, box.h / h)
     g.position.set(box.x + shift[0] * scale, box.y + shift[1] * scale, 0)

@@ -155,6 +155,9 @@ out vec2 vUv;
 void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }
 `
 
+/** The off-screen half of the flame, so it can be prepared before the first drawing. */
+export const backstage: { current: { scene: Scene; camera: OrthographicCamera; target: WebGLRenderTarget } | null } = { current: null }
+
 /** The living flame. Drawn small, off screen, then shown on one soft plane. Height: 3.6 units. */
 export function Flame() {
   const gl = useThree((s) => s.gl)
@@ -192,6 +195,7 @@ export function Flame() {
       blendDst: OneMinusSrcAlphaFactor,
       premultipliedAlpha: true,
     })
+    backstage.current = { scene, camera, target }
     return { target, marcher, scene, camera, shower, small: false }
   }, [])
 
