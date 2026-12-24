@@ -14,19 +14,37 @@ const CH = 2.46
 const PX = 1400
 const PY = Math.round((PX * CH) / CW)
 
-type Draw = (c: CanvasRenderingContext2D, ink: string, soft: string) => void
+type Draw = (c: CanvasRenderingContext2D, ink: string, soft: string, varnish: string) => void
 
-function flame(c: CanvasRenderingContext2D, x: number, y: number, s: number) {
+function flame(c: CanvasRenderingContext2D, x: number, y: number, s: number, line = false) {
   c.beginPath()
   c.moveTo(x, y - s)
   c.bezierCurveTo(x + s * 0.16, y - s * 0.5, x + s * 0.62, y - s * 0.26, x + s * 0.5, y + s * 0.26)
   c.bezierCurveTo(x + s * 0.42, y + s * 0.62, x - s * 0.42, y + s * 0.62, x - s * 0.5, y + s * 0.26)
   c.bezierCurveTo(x - s * 0.56, y - s * 0.04, x - s * 0.24, y - s * 0.16, x - s * 0.2, y - s * 0.44)
   c.bezierCurveTo(x - s * 0.06, y - s * 0.3, x + s * 0.02, y - s * 0.6, x, y - s)
-  c.fill()
+  c.closePath()
+  if (line) c.stroke()
+  else c.fill()
 }
 
-const front: Draw = (c, ink, soft) => {
+const front: Draw = (c, ink, soft, varnish) => {
+  // A large flame in glossy varnish. It shows best when the light slides over it.
+  c.save()
+  c.beginPath()
+  c.roundRect(38, 38, PX - 76, PY - 76, 44)
+  c.clip()
+  c.strokeStyle = varnish
+  for (let i = 0; i < 6; i++) {
+    c.lineWidth = 30 - i * 3
+    flame(c, 1090, 520 + i * 16, 560 - i * 96, true)
+  }
+  c.restore()
+  c.strokeStyle = ink
+  c.lineWidth = 5
+  c.beginPath()
+  c.roundRect(38, 38, PX - 76, PY - 76, 44)
+  c.stroke()
   c.fillStyle = ink
   flame(c, 158, 190, 86)
   c.font = `800 134px ${displayFont()}`
@@ -78,16 +96,16 @@ const back: Draw = (c, ink, soft) => {
 function face(draw: Draw) {
   const color = paint(PX, PY, (c, w, h) => {
     const g = c.createLinearGradient(0, 0, w, h)
-    g.addColorStop(0, '#8f0d33')
-    g.addColorStop(1, '#4f0720')
+    g.addColorStop(0, '#a30f35')
+    g.addColorStop(1, '#5c0822')
     c.fillStyle = g
     c.fillRect(0, 0, w, h)
-    draw(c, '#ffd07a', '#ffe9cc')
+    draw(c, '#ffd68a', '#ffe9cc', '#a81a3c')
   })
   const mask = paint(PX, PY, (c, w, h) => {
     c.fillStyle = 'rgb(0,170,0)'
     c.fillRect(0, 0, w, h)
-    draw(c, 'rgb(0,62,245)', '#000')
+    draw(c, 'rgb(0,70,245)', '#000', 'rgb(0,46,0)')
   })
   mask.colorSpace = NoColorSpace
   return { color, mask }
@@ -96,15 +114,17 @@ function face(draw: Draw) {
 /** Everything the card needs, made in small slices. */
 export async function buildCard() {
   const heat = heatUniforms()
+  const sheen = { value: 0 }
   const make = async (draw: Draw) => {
     await breathe()
     const { color, mask } = face(draw)
-    return forge(new MeshStandardMaterial({ map: color, metalnessMap: mask, roughnessMap: mask, metalness: 1, roughness: 1 }), heat, 1.5)
+    return forge(new MeshStandardMaterial({ map: color, metalnessMap: mask, roughnessMap: mask, metalness: 1, roughness: 1 }), heat, 1.5, sheen)
   }
   const edge = new Kit()
   edge.slab(roundedRect(CW - 0.02, CH - 0.02, 0.12), 0.05, 0, 0, -0.025, '#e2a548', undefined, 0.012)
   return {
     heat,
+    sheen,
     front: await make(front),
     back: await make(back),
     body: await edge.build(),
@@ -200,6 +220,7 @@ export function Card({ parts }: { parts: Awaited<ReturnType<typeof buildCard>> }
       0.025,
     )
     spin.current.position.y = Math.sin(world.time * 0.9) * 0.05
+    parts.sheen.value = Math.sin(spin.current.rotation.y) * 6.5 + spin.current.rotation.x * 2 + 0.5
     parts.halo.uniforms.uPower.value = made * mix(0.44, 0.2, d)
     parts.halo.uniforms.uCover.value = d * 0.6
     parts.halo.uniforms.uColor.value.set(d > 0.5 ? '#ffb27a' : '#ff3d10')

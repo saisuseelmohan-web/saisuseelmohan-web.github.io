@@ -8,7 +8,7 @@ import { ease, mix, step, world } from './world'
 
 const sky = { night: new Color('#a07ab4'), noon: new Color('#fff6e6') }
 const ground = { night: new Color('#3a1f2a'), noon: new Color('#e8bd90') }
-const keyColor = { fire: new Color('#ff8f3c'), show: new Color('#ffd3a0') }
+const keyColor = { fire: new Color('#ff8f3c'), show: new Color('#ffd3a0'), card: new Color('#fff0dc') }
 const sunlight = { night: new Color('#b08cc4'), noon: new Color('#ffe9c4') }
 
 /** All lights live here and never switch off, only dim. A changing number of lights would cause a stutter. */
@@ -48,7 +48,7 @@ export function Lights() {
     const k = key.current
     if (!k) return
     let power = 0
-    let show = false
+    let colour = keyColor.fire
     const centre = -(world.flat + height / 2) * unit
     if (world.near('hero', 0)) {
       const s = Math.min(boxes.hero.w / 4.6, boxes.hero.h / 5.8)
@@ -56,8 +56,8 @@ export function Lights() {
       power = world.key.power * s * s
     } else if (world.near('card', 0)) {
       memory.at.set(boxes.card.x - 1.6, boxes.card.y + 1.7, 3.2)
-      power = mix(7, 4, day)
-      show = true
+      power = mix(13, 5, day)
+      colour = keyColor.card
     } else {
       const open = projects.find((p) => world.near(p.id, -0.12)) ?? projects.find((p) => world.near(p.id, 0))
       if (open) {
@@ -69,10 +69,10 @@ export function Lights() {
         // A soft lamp from the upper left, so the enamel and brass shine.
         memory.at.set(-1.5, centre + 2.6, 5)
         power = mix(34, 10, day)
-        show = true
+        colour = keyColor.show
       }
     }
-    k.color.lerp(show ? keyColor.show : keyColor.fire, 1 - Math.exp(-delta * 6))
+    k.color.lerp(colour, 1 - Math.exp(-delta * 6))
     if (k.position.distanceTo(memory.at) > 1.2) {
       k.intensity = ease(k.intensity, 0, 20, delta)
       if (k.intensity < 0.05 || power === 0) k.position.copy(memory.at)

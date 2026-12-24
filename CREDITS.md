@@ -31,4 +31,4 @@ Everything on this website may be used for commercial work. This list says what 
 ## Small pieces
 
 - The WhatsApp icon shape comes from Simple Icons (CC0). WhatsApp is a trademark of its owner. It is used only to show that a button opens WhatsApp.
-- The random-number formula in the shaders is "Hash without Sine" by Dave Hoskins (MIT).
+- The random-number formula in the shaders is "Hash without Sine" by Dave Hoskins (MIT), see `licenses/Hash-without-Sine-MIT.txt`.
