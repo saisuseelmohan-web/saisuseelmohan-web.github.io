@@ -70,7 +70,7 @@ function walkStreet() {
   const show = (p: number) => {
     const now = p < 0.07 ? -1 : p < 0.35 ? 0 : p < 0.61 ? 1 : p < 0.93 ? 2 : -1
     stops.forEach((s, i) => s.toggleAttribute('data-now', i === now))
-    street.toggleAttribute('data-open', p >= 0.9)
+    street.toggleAttribute('data-open', p >= 0.93)
   }
   ScrollTrigger.create({ trigger: street, start: 'top top', end: 'bottom bottom', onUpdate: (s) => show(s.progress), onRefresh: (s) => show(s.progress) })
 }
