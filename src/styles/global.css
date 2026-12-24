@@ -336,6 +336,8 @@ html[data-scene='on'] [data-ready] .still {
   position: relative;
   width: 22px;
   height: 22px;
+  position: relative;
+  z-index: 2;
   justify-self: center;
   transition: color 0.2s;
 }
