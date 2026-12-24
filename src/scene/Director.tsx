@@ -128,7 +128,7 @@ export function Director() {
     camera.lookAt(m.flatLook)
 
     // Rest when nothing 3D is on the screen.
-    const busy = s.weight > 0.0005 || shared.fuseOn || world.sparkPower > 0.01 || world.day !== world.dayGoal || Object.keys(world.boxes).some((n) => n !== 'about' && n !== 'street' && world.near(n, 0.3))
+    const busy = s.weight > 0.0005 || shared.fuseOn || world.sparkPower > 0.01 || world.day !== world.dayGoal || Object.keys(world.boxes).some((n) => n !== 'about' && n !== 'street' && world.near(n, 0.02))
     m.idle = busy ? 0 : m.idle + dt
     if (m.idle > 0.6) loop.rest()
   }, -4)

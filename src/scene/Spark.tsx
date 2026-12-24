@@ -5,7 +5,7 @@ import { shared } from '../scripts/motion'
 import { services } from '../data/site'
 import { paintLight } from './glow'
 import { TO_SCREEN } from './glsl'
-import { ease, step, world } from './world'
+import { DISTANCE, ease, step, world } from './world'
 import { STREET } from './street-plan'
 
 const COUNT = 7 // one leading spark and six embers
@@ -181,6 +181,16 @@ export function Sparks() {
     const joined = step(world.reach(`service-${services[5].id}`), 0.86, 0.99)
     const lead = leave * rest * (1 - intoCard) * (1 - split * (1 - joined))
 
+    // Sparks fly behind the page. Near words they dim, so they never make a word hard to read.
+    const spread = world.height * (world.portrait ? 0.045 : 0.07)
+    const inOpen = Math.max(memory.fuse, step(world.street.weight, 0.1, 0.4))
+    const clear = (p: Vector3, reach: number) => {
+      if (inOpen > 0.999) return 1
+      const closer = DISTANCE / (DISTANCE - p.z)
+      const room = world.room(camera.position.x + (p.x - camera.position.x) * closer, camera.position.y + (p.y - camera.position.y) * closer, reach)
+      return Math.max(inOpen, room)
+    }
+
     parts.now.forEach((at, c) => {
       let power = 0
       if (c === 0) {
@@ -225,13 +235,14 @@ export function Sparks() {
         const life = 1 - k / (LINKS - 1)
         t3.multiplyScalar(size > 1e-6 ? (width * (0.25 + life * 0.75)) / size : 0)
         const at2 = (c * LINKS + k) * 2
+        const glow = parts.power[c] > 0.004 ? parts.power[c] * clear(p, spread * 0.4) : 0
         parts.position.setXYZ(at2, p.x + t3.x, p.y + t3.y, p.z + t3.z)
         parts.position.setXYZ(at2 + 1, p.x - t3.x, p.y - t3.y, p.z - t3.z)
-        parts.fade.setXYZ(at2, life, 1, parts.power[c])
-        parts.fade.setXYZ(at2 + 1, life, -1, parts.power[c])
+        parts.fade.setXYZ(at2, life, 1, glow)
+        parts.fade.setXYZ(at2 + 1, life, -1, glow)
       }
       parts.headPosition.setXYZ(c, at.x, at.y, at.z)
-      parts.headPower.setXY(c, parts.power[c], c === 0 ? 1 : 0)
+      parts.headPower.setXY(c, parts.power[c] > 0.004 ? parts.power[c] * clear(at, c === 0 ? spread : spread * 0.7) : 0, c === 0 ? 1 : 0)
     })
     memory.first = false
     parts.position.needsUpdate = parts.fade.needsUpdate = parts.headPosition.needsUpdate = parts.headPower.needsUpdate = true

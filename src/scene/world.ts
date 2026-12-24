@@ -63,6 +63,38 @@ class World {
     return this.tier === 'full'
   }
 
+  /** Where the words are, in pixels of the page without the long street scroll: left, top, right, bottom. */
+  private words: [number, number, number, number][] = []
+
+  private findWords() {
+    const range = document.createRange()
+    this.words = []
+    document.querySelectorAll<HTMLElement>('main h1, main h2, main h3, main p, main .points li, main .link, main .proof').forEach((el) => {
+      if (el.closest('[data-street], .sr-only')) return
+      range.selectNodeContents(el)
+      const r = range.getBoundingClientRect()
+      if (!r.width) return
+      let top = r.top + scrollY
+      if (top > this.street.top + 10) top -= this.street.travel
+      this.words.push([r.left, top, r.right, top + r.height])
+    })
+  }
+
+  /**
+   * 0 right behind words, 1 in open space. Bright sparks use it to dim themselves, so every word stays easy to read.
+   * `x` and `y` are in world units on the page plane, `reach` is how far the light spreads, in pixels.
+   */
+  room(x: number, y: number, reach: number) {
+    const px = x / this.unit + this.width / 2
+    const py = -y / this.unit
+    let nearest = Infinity
+    for (const [left, top, right, bottom] of this.words) {
+      if (py < top - reach * 2 || py > bottom + reach * 2) continue
+      nearest = Math.min(nearest, Math.hypot(Math.max(left - px, 0, px - right), Math.max(top - py, 0, py - bottom)))
+    }
+    return smoothstep(nearest, reach * 0.55, reach * 1.6)
+  }
+
   measure() {
     const canvas = this.canvas
     if (!canvas) return
@@ -75,6 +107,7 @@ class World {
       this.street.top = street.getBoundingClientRect().top + scrollY
       this.street.travel = Math.max(1, street.offsetHeight - innerHeight)
     }
+    this.findWords()
     document.querySelectorAll<HTMLElement>('[data-stage], #about').forEach((el) => {
       const r = el.getBoundingClientRect()
       const name = el.dataset.stage ?? el.id

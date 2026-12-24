@@ -3,7 +3,9 @@ import { setUpTheme } from './theme'
 const root = document.documentElement
 setUpTheme()
 
-// Header: solid once the page moves, away while reading down, back when scrolling up.
+// Header: solid once the page moves. On phones it leaves while reading down and comes back when scrolling up.
+// On computers it stays, because it holds the WhatsApp button there.
+const wide = matchMedia('(min-width: 1080px)')
 const top = document.querySelector<HTMLElement>('[data-top]')!
 let last = scrollY
 addEventListener(
@@ -12,19 +14,19 @@ addEventListener(
     const y = scrollY
     top.toggleAttribute('data-solid', y > 40)
     if (Math.abs(y - last) > 6) {
-      top.toggleAttribute('data-away', y > last && y > 300)
+      top.toggleAttribute('data-away', !wide.matches && y > last && y > 300)
       last = y
     }
   },
   { passive: true },
 )
 
-// The fixed WhatsApp button hides while the same button is already on the screen.
-const bar = document.querySelector<HTMLElement>('[data-bar]')!
+// The fixed WhatsApp button steps back while the same button is already on the screen.
+const fixed = document.querySelectorAll<HTMLElement>('[data-bar], [data-quote=top]')
 const seen = new Set<Element>()
 const watcher = new IntersectionObserver((entries) => {
   entries.forEach((e) => (e.isIntersecting ? seen.add(e.target) : seen.delete(e.target)))
-  bar.toggleAttribute('data-hidden', seen.size > 0)
+  fixed.forEach((el) => el.toggleAttribute('data-hidden', seen.size > 0))
 })
 document.querySelectorAll('[data-quote=hero], [data-quote=contact]').forEach((b) => watcher.observe(b))
 

@@ -1,5 +1,6 @@
 ---
 import Icon from './Icon.astro'
+import WhatsAppButton from './WhatsAppButton.astro'
 import { site } from '../data/site'
 ---
 
@@ -15,5 +16,6 @@ import { site } from '../data/site'
     <button class="switch" type="button" role="switch" aria-checked="true" aria-label="Dark theme" data-theme-switch>
       <Icon name="sun" class="sun" /><Icon name="moon" class="moon" />
     </button>
+    <WhatsAppButton mark="top" />
   </div>
 </header>
