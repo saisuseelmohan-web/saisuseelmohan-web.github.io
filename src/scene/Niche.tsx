@@ -69,7 +69,7 @@ export function Niche() {
               a = fl.z > F ? smoothstep(LW, LW - fwidth(fl.x) * 1.5, abs(fl.x)) : 1.;
             } else if (e < 0. && pf.y > Y0) {
               float tb = (B - F) / rd.z;
-              float tw = (sign(rd.x) * R - pf.x) / (abs(rd.x) < 1e-5 ? 1e-5 : rd.x);
+              float tw = abs(rd.x) < 1e-4 ? 1e5 : (sign(rd.x) * R - pf.x) / rd.x;
               vec3 n = vec3(-sign(rd.x), 0., 0.);
               if (pf.y + rd.y * tw > S) {
                 vec2 o = pf.xy - vec2(0., S); float A = max(dot(rd.xy, rd.xy), 1e-7), H = dot(o, rd.xy), C = dot(o, o) - R * R;
@@ -91,7 +91,7 @@ export function Niche() {
               float g = fbm2(pf.xy * 6.);
               vec3 red = mix(vec3(.13, .008, .014), vec3(.45, .012, .035), uDay) * (.8 + .4 * g);
               red = mix(red, mix(vec3(.62, .3, .13), vec3(1., .86, .62), uDay), smoothstep(.05, .05 - px * 1.6, length(dot2)));
-              float line = smoothstep(px, 0., abs(e - .03) - .014);
+              float line = smoothstep(px, 0., e - .044);
               c = mix(red, mix(vec3(1., .42, .1), vec3(.86, .5, .12), uDay), line);
               a = smoothstep(BAND, BAND - px, e);
             }
