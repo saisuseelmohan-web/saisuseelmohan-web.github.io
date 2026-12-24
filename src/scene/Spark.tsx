@@ -257,8 +257,9 @@ export function Sparks() {
         const glow = parts.power[c] > 0.004 ? parts.power[c] * clear(p, spread * 0.4) : 0
         parts.position.setXYZ(at2, p.x + t3.x, p.y + t3.y, p.z + t3.z)
         parts.position.setXYZ(at2 + 1, p.x - t3.x, p.y - t3.y, p.z - t3.z)
-        parts.fade.setXYZ(at2, life, 1, glow)
-        parts.fade.setXYZ(at2 + 1, life, -1, glow)
+        const thin = c > 0 ? glow * (1 - 0.8 * memory.fuse) : glow
+        parts.fade.setXYZ(at2, life, 1, thin)
+        parts.fade.setXYZ(at2 + 1, life, -1, thin)
       }
       parts.headPosition.setXYZ(c, at.x, at.y, at.z)
       parts.headPower.setXY(c, parts.power[c] > 0.004 ? parts.power[c] * clear(at, c === 0 ? spread : spread * 0.7) : 0, c === 0 ? 1 : 0)

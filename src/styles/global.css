@@ -456,7 +456,7 @@ html[data-scene='on'] [data-ready] .still {
   font-size: var(--size-h1);
 }
 .hero__stage {
-  height: clamp(230px, 44svh, 430px);
+  height: clamp(210px, 37.5svh, 420px);
   margin-bottom: 14px;
   margin-inline: calc(var(--gutter) * -1);
   touch-action: pan-y;
@@ -653,9 +653,12 @@ html[data-mode='3d'] .street__text::before {
   position: absolute;
   inset: 0;
   z-index: -1;
+  /* The first and second layers sit only behind the heading and the words of each stop, so the buildings stay clear */
   background:
-    linear-gradient(to top, color-mix(in oklab, var(--page) 94%, transparent) 6%, transparent 46%),
-    linear-gradient(to right, color-mix(in oklab, var(--page) 88%, transparent) 8%, transparent 54%);
+    radial-gradient(ellipse 36% 26% at 14% 19%, color-mix(in oklab, var(--page) 88%, transparent) 50%, transparent),
+    radial-gradient(ellipse 40% 30% at 12% 82%, color-mix(in oklab, var(--page) 92%, transparent) 45%, transparent),
+    linear-gradient(to top, color-mix(in oklab, var(--page) 94%, transparent) 4%, transparent 34%),
+    linear-gradient(to right, color-mix(in oklab, var(--page) 88%, transparent) 8%, transparent 43%);
   transition: opacity 0.6s;
 }
 html[data-mode='3d'] .street[data-open] .street__text::before {
@@ -698,6 +701,7 @@ html[data-mode='3d'] .street__text {
 }
 .project__stage {
   height: clamp(340px, 98vw, 560px);
+  margin-bottom: 20px;
   margin-inline: calc(var(--gutter) * -1);
 }
 .project__text {
@@ -747,6 +751,7 @@ html[data-mode='3d'] .street__text {
     grid-column: 1 / 8;
     grid-row: 1;
     height: 84svh;
+    margin-bottom: 0;
     margin-right: 0;
   }
   .project__text {
@@ -811,6 +816,12 @@ html[data-mode='3d'] .street__text {
     height: clamp(180px, 16vw, 250px);
     aspect-ratio: 1;
     margin-left: clamp(-34px, -2.1vw, -20px);
+  }
+  /* Titles of one or two lines end on the same line, so the texts below them line up. */
+  .service h3 {
+    display: flex;
+    align-items: flex-end;
+    min-height: 2.15em;
   }
 }
 
@@ -881,6 +892,7 @@ html[data-mode='3d'] .street__text {
     gap: 6vw;
   }
   .steps__grid h2 {
+    font-size: clamp(3rem, 4.9vw, 5.4rem);
     position: sticky;
     top: 120px;
     align-self: start;
@@ -916,7 +928,7 @@ html[data-mode='3d'] .street__text {
     gap: clamp(32px, 5vw, 80px);
   }
   .about__photo {
-    width: clamp(240px, 25vw, 380px);
+    width: clamp(220px, 19vw, 290px);
     height: auto;
     aspect-ratio: 196 / 246;
     border-radius: 999px 999px 16px 16px;

@@ -83,6 +83,8 @@ export function Niche() {
               c = shade(p, n, clay * (.74 + .42 * g + .16 * fine));
               float corner = tb < tw ? smoothstep(0., .55, -edge(p.xy)) : smoothstep(B, B + .5, p.z);
               c *= mix(.5, 1., corner) * mix(.55, 1., smoothstep(0., .5, p.y - Y0));
+              // The gold trim starts here with a soft step, so the arch line stays smooth.
+              c = mix(c, mix(vec3(1., .42, .1), vec3(.86, .5, .12), uDay), smoothstep(-px, 0., e));
               a = 1.;
             } else if (e < BAND && pf.y > Y0) {
               // Painted border: crimson, with a row of rice-flour dots and a thin gold line.

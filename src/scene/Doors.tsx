@@ -143,8 +143,12 @@ async function machines() {
   base.slab(roundedRect(LID.w, 2.36, 0.13), 0.075, 0, 0, 0, '#8d95a6', { rx: -Math.PI / 2 }, 0.018)
   base.slab(roundedRect(1.15, 0.7, 0.05), 0.004, 0, 0.096, 0.72, '#7b8292', { rx: -Math.PI / 2 })
   base.box(0.6, 0.02, 0.05, 0, 0.09, 1.185, '#5a6070')
+  base.box(LID.w - 0.24, 0.016, 0.014, 0, 0.088, 1.196, '#ffffff')
+  for (const x of [-1, 1]) base.box(0.014, 0.016, 2.1, x * (LID.w / 2 + 0.012), 0.088, 0, '#ffffff').box(0.16, 0.012, 0.03, x * (LID.w / 2 + 0.014), 0.04, -0.7, '#2b2122')
   const lid = new Kit()
   lid.slab(roundedRect(LID.w, LID.h, 0.12), 0.05, 0, LID.h / 2, -0.055, '#8d95a6', undefined, 0.014)
+  lid.box(LID.w - 0.22, 0.014, 0.02, 0, LID.h + 0.01, 0.0, '#ffffff')
+  for (const x of [-1, 1]) lid.box(0.014, LID.h - 0.22, 0.02, x * (LID.w / 2 + 0.01), LID.h / 2, 0.0, '#ffffff')
   const bezel = new ShapeGeometry(roundedRect(LID.w - 0.03, LID.h - 0.03, 0.11), 10)
   bezel.translate(0, LID.h / 2, 0.0125)
   const phone = new Kit()
@@ -156,6 +160,20 @@ async function machines() {
   face.translate(0, 0, 0.0425)
   return { base: await base.build(), lid: await lid.build(), bezel, phone: await phone.build(), face }
 }
+
+/** Clear glass with slanted reflections. */
+const pane = () =>
+  paint(256, 512, (c, w, h) => {
+    c.clearRect(0, 0, w, h)
+    c.fillStyle = 'rgba(226,240,244,.34)'
+    c.fillRect(0, 0, w, h)
+    for (const [x, wide, a] of [[-60, 70, 0.5], [40, 26, 0.38], [150, 90, 0.3]]) {
+      c.fillStyle = `rgba(255,255,255,${a})`
+      c.beginPath()
+      c.moveTo(x, h); c.lineTo(x + wide, h); c.lineTo(x + wide + 190, 0); c.lineTo(x + 190, 0)
+      c.fill()
+    }
+  })
 
 const keys = () =>
   paint(512, 200, (c, w, h) => {
@@ -172,25 +190,72 @@ const keys = () =>
         c.beginPath()
         c.roundRect(x, 4 + r * (h / rows), kw, h / rows - 6, 5)
         c.fill()
+        if (!long) {
+          c.fillStyle = '#d8cfcb'
+          c.font = '600 15px sans-serif'
+          c.fillText('1234567890-=<QWERTYUIOP[]\\\\ASDFGHJKL;^+#@ZXCVBNM,./^^^^'[r * 14 + i] ?? '', x + 7, 21 + r * (h / rows))
+          c.fillStyle = '#2b2122'
+        }
         x += kw + 4
       }
     }
   })
 
+/** The room behind each door, worked out in real depth: floor, walls, ceiling, a hanging lamp and what belongs there. */
 const roomShader = {
-  vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+  vertexShader: /* glsl */ `varying vec2 vUv; varying vec3 vP; varying vec3 vEye;
+    void main(){ vUv = uv; vec3 up = vec3(0., ${((H + 0.13) / 2).toFixed(3)}, 0.); vP = position + up; vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz + up; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
   fragmentShader: /* glsl */ `
-    varying vec2 vUv; uniform float uDay, uOpen, uArch; ${TO_SCREEN}${HASH}
+    varying vec2 vUv; varying vec3 vP; varying vec3 vEye; uniform float uDay, uOpen, uArch, uKind; ${TO_SCREEN}${HASH}
+    float box(vec2 p, vec2 a, vec2 b){ vec2 s = smoothstep(a - .012, a + .012, p) * smoothstep(b + .012, b - .012, p); return s.x * s.y; }
     void main(){
-      vec2 p = vec2((vUv.x - .5) * ${(W + 0.26).toFixed(2)}, vUv.y * ${(H + 0.13).toFixed(2)});
+      vec2 o = vec2((vUv.x - .5) * ${(W + 0.26).toFixed(2)}, vUv.y * ${(H + 0.13).toFixed(2)});
       float r = ${(W / 2 + 0.13).toFixed(3)};
-      if (uArch > .5 && p.y > ${(H - W / 2).toFixed(3)} && length(p - vec2(0., ${(H - W / 2).toFixed(3)})) > r) discard;
-      float d = length((p - vec2(0., 1.75)) * vec2(.95, .62));
-      vec3 night = mix(vec3(1.35, 1.02, .58), vec3(.95, .27, .05), smoothstep(.1, 1.5, d));
-      vec3 noon = mix(vec3(1., .95, .8), vec3(1., .72, .4), smoothstep(.2, 1.7, d));
-      float floorLine = smoothstep(.34, .3, p.y) * .3;
-      vec3 c = mix(night, noon, uDay) * (1. - floorLine) * mix(.12, 1., uOpen);
-      gl_FragColor = vec4(toScreen(min(c, 1.)) + (hash12(gl_FragCoord.xy) - .5) / 255., 1.);
+      if (uArch > .5 && o.y > ${(H - W / 2).toFixed(3)} && length(o - vec2(0., ${(H - W / 2).toFixed(3)})) > r) discard;
+      vec3 rd = normalize(vP - vEye); vec3 lo = vec3(-2.2, 0., -3.4), hi = vec3(2.2, 4.7, .1);
+      vec3 far = mix(lo, hi, step(0., rd)); vec3 k = (far - vP) / (abs(rd) + 1e-5) * sign(rd + 1e-6);
+      float t1 = min(k.x, min(k.y, k.z)); vec3 p = vP + rd * t1;
+      vec3 lamp = vec3(uKind < .5 ? .0 : uKind < 1.5 ? -.25 : .3, 3.25, -1.9);
+      vec3 col = vec3(1., .80, .56); float dark = 1.;
+      if (t1 == k.z) {
+        vec2 q = p.xy;
+        if (uKind < .5) { // waiting room: two framed pictures and a sofa
+          col = mix(col, vec3(.40, .14, .07), max(box(q, vec2(-1.32, 2.2), vec2(-.42, 3.2)), box(q, vec2(.46, 2.36), vec2(1.2, 3.06))));
+          col = mix(col, vec3(1., .93, .8), max(box(q, vec2(-1.25, 2.27), vec2(-.49, 3.13)), box(q, vec2(.53, 2.43), vec2(1.13, 2.99))));
+          col = mix(col, vec3(.95, .42, .2), smoothstep(.27, .25, length(q - vec2(-.87, 2.78))) * .8); col = mix(col, vec3(.55, .16, .12), box(q, vec2(-1.25, 2.27), vec2(-.49, 2.5)) * .7);
+          col = mix(col, vec3(.8, .5, .3), box(q, vec2(.53, 2.43), vec2(1.13, 2.66)) * .8);
+          col = mix(col, vec3(.55, .09, .1), box(q, vec2(-1.5, .3), vec2(1.3, 1.5)));
+        } else if (uKind < 1.5) { // shelves with rows of small bottles
+          float in1 = box(q, vec2(-1.7, .9), vec2(1.7, 3.72)); vec2 g = vec2((q.x + 1.7) * 6.2, (q.y - .9) / .47); vec2 f = fract(g), id = floor(g);
+          float hgt = .5 + .2 * hash12(id); float bottle = max(step(abs(f.x - .5), .3) * step(f.y, hgt), step(abs(f.x - .5), .15) * step(f.y, hgt + .16)) * step(.1, f.y) * step(hash12(id + 7.), .9);
+          vec3 shelf = vec3(.42, .17, .07); vec3 glass = mix(vec3(.62, .25, .07), vec3(1., .86, .6), step(.55, hash12(id + 2.))); glass = mix(glass, vec3(1., .95, .85), step(.22, f.y) * step(f.y, .42) * .8);
+          vec3 inner = mix(vec3(.78, .46, .22), glass * (1.1 - 2. * (f.x - .5) * (f.x - .5) * 2.), bottle); inner = mix(inner, shelf, step(f.y, .1));
+          col = mix(col, inner, in1); col = mix(col, shelf, box(q, vec2(-1.8, .8), vec2(1.8, 3.82)) - in1);
+        } else { // exercise room: wall bars, a round clock and a treatment bed
+          float rack = box(q, vec2(-1.5, .3), vec2(-.1, 3.5)); float bar = smoothstep(.055, .035, abs(fract(q.y / .27) - .5) * .27) * rack;
+          col = mix(col, col * .8, rack); col = mix(col, vec3(.62, .30, .12), max(bar, rack - box(q, vec2(-1.42, .3), vec2(-.18, 3.5))));
+          float cl = length(q - vec2(.95, 2.95)); col = mix(col, vec3(.35, .12, .08), smoothstep(.36, .34, cl)); col = mix(col, vec3(1., .96, .88), smoothstep(.31, .29, cl));
+          col = mix(col, vec3(.3, .1, .08), max(box(q, vec2(.935, 2.95), vec2(.965, 3.17)), box(q, vec2(.95, 2.935), vec2(1.1, 2.965))));
+          col = mix(col, vec3(.70, .10, .12), box(q, vec2(.2, .8), vec2(2., 1.3)));
+        }
+        dark *= mix(.62, 1., smoothstep(0., .5, min(min(q.x + 2.2, 2.2 - q.x), min(4.7 - q.y, q.y + .15))));
+      } else if (t1 == k.y) {
+        vec2 tile = abs(fract(p.xz * 1.2) - .5); col = p.y < 1. ? vec3(.74, .40, .22) * (1. - .22 * smoothstep(.47, .5, max(tile.x, tile.y))) : vec3(1., .86, .66);
+      } else col *= .82;
+      float d2 = dot(p - lamp, p - lamp);
+      float light = .30 + 2.3 / (1.3 + d2 * .9);
+      vec3 night = col * mix(vec3(1.1, .50, .17), vec3(1.35, .92, .50), clamp(light - .5, 0., 1.)) * light * .92 * dark;
+      vec3 noon = col * (vec3(.62, .55, .47) + vec3(.62, .48, .32) * light) * mix(.7, 1., dark);
+      vec3 c = mix(night, noon, uDay);
+      // Hanging lamp: cord, shade and glowing bulb.
+      float tl = (lamp.z - vP.z) / rd.z; vec2 l = (vP + rd * tl).xy - lamp.xy;
+      c = mix(c, vec3(.16, .04, .03), smoothstep(.022, .012, abs(l.x)) * step(.16, l.y));
+      float w = mix(.36, .10, clamp((l.y + .06) / .28, 0., 1.)); float cap = smoothstep(w + .012, w - .012, abs(l.x)) * step(-.06, l.y) * step(l.y, .24);
+      c = mix(c, mix(vec3(.62, .05, .06), vec3(.72, .05, .08), uDay) * (1.15 - abs(l.x) * 1.6), cap);
+      c += vec3(1., .78, .42) * smoothstep(.17, .1, length(l - vec2(0., -.07))) * (1. - cap) * 1.2;
+      c += vec3(1., .5, .16) * exp(-dot(l, l) * 1.6) * mix(.34, .10, uDay);
+      c *= mix(.1, 1., uOpen);
+      gl_FragColor = vec4(toScreen(min(c, 1.25)) + (hash12(gl_FragCoord.xy) - .5) / 255., 1.);
     }`,
 }
 
@@ -208,10 +273,15 @@ const spillShader = {
       float shade = uDay * .28 * exp(-pow(length(vP.xz * vec2(.42, 1.)), 2.));
       vec4 lit = vec4(toScreen(c) * a, a * uDay * .85 + shade * (1. - a));
       // Floor tiles, so nothing hangs in the air.
-      float af = smoothstep(3.2, 2.2, abs(vP.x)) * smoothstep(3.5, 1.2, d) * smoothstep(-.3, .0, vP.z) * .95;
+      float px = fwidth(vP.x) * 1.2, pz = fwidth(vP.z) * 1.2;
+      float af = smoothstep(3.1, 3.1 - px, abs(vP.x)) * smoothstep(3.55, 3.55 - pz, vP.z) * step(-.27, vP.z);
+      float rim = max(smoothstep(3.0 - px, 3.0, abs(vP.x)), smoothstep(3.4 - pz, 3.4, vP.z));
+      lit *= af;
       vec2 tile = abs(fract(vP.xz * vec2(1.1, 1.1) + vec2(.5, .1)) - .5);
       float joint = smoothstep(.485, .5, max(tile.x, tile.y)) * .3;
       vec3 stone = mix(vec3(.05, .016, .012), vec3(.62, .36, .2), uDay) * (.8 + .4 * vnoise(vP.xz * vec2(2.3, 3.1))) * (1. - joint);
+      stone = mix(stone, mix(vec3(.12, .02, .015), vec3(.50, .07, .05), uDay), rim);
+      stone *= 1. - .45 * exp(-max(vP.z + .25, 0.) * 3.);
       gl_FragColor = vec4(lit.rgb + toScreen(stone) * af * (1. - lit.a), lit.a + af * (1. - lit.a));
     }`,
 }
@@ -223,7 +293,9 @@ const wallShader = {
     varying vec3 vP; uniform float uDay, uOpen; uniform vec3 uTint; ${TO_SCREEN}${HASH}
     void main(){
       vec2 p = vP.xy;
-      float a = smoothstep(3.2, 2.2, abs(p.x)) * smoothstep(3., 1.9, p.y) * step(${FLOOR.toFixed(2)}, p.y);
+      float px = fwidth(p.x) * 1.2;
+      float a = smoothstep(2.98, 2.98 - px, abs(p.x)) * smoothstep(2.78, 2.78 - px, p.y) * step(${FLOOR.toFixed(2)}, p.y);
+      float cap = smoothstep(2.62 - px, 2.62, p.y);
       vec2 out2 = max(abs(p - vec2(0., -.1)) - vec2(${(W / 2).toFixed(2)}, 2.), 0.);
       float glow = exp(-length(out2) * 1.15) * uOpen;
       float g = vnoise(p * 2.1) * .6 + vnoise(p * 9.) * .25 + vnoise(p * 31.) * .15;
@@ -232,7 +304,11 @@ const wallShader = {
       float skirt = smoothstep(.02, .0, p.y - (${FLOOR.toFixed(2)} + .42));
       night = mix(night, vec3(.09, .012, .012) * (.8 + .4 * g) + vec3(.2, .03, .008) * glow, skirt);
       noon = mix(noon, vec3(.33, .045, .03) * (.85 + .3 * g), skirt);
-      gl_FragColor = vec4(toScreen(mix(night, noon, uDay)) * a, a);
+      night = mix(night, vec3(.16, .03, .02) + vec3(.2, .05, .01) * glow, cap);
+      noon = mix(noon, vec3(.52, .06, .05), cap) * (1. - .28 * smoothstep(.34, 0., 2.62 - p.y) * (1. - cap));
+      // Soft dark line where the wall meets the floor.
+      float foot = 1. - .5 * exp(-(p.y - (${FLOOR.toFixed(2)})) * 7.);
+      gl_FragColor = vec4(toScreen(mix(night, noon, uDay) * foot) * a, a);
     }`,
 }
 
@@ -250,8 +326,8 @@ export async function buildDoor(project: Project, index: number) {
   }
   const wide = laptops[project.id]
   const tall = phones[project.id]
-  const tint = [[0.86, 0.56, 0.33], [0.9, 0.66, 0.36], [0.82, 0.6, 0.45]][index]
-  const uniforms = { uDay: { value: 0 }, uOpen: { value: 0 }, uArch: { value: index === 0 ? 1 : 0 }, uTint: { value: tint } }
+  const tint = [[0.86, 0.56, 0.33], [0.9, 0.66, 0.36], [0.74, 0.40, 0.24]][index]
+  const uniforms = { uDay: { value: 0 }, uOpen: { value: 0 }, uArch: { value: index === 0 ? 1 : 0 }, uTint: { value: tint }, uKind: { value: index } }
   const [wideScreen, tallScreen] = await Promise.all([load(wide.src), load(tall.src)])
   await breathe()
   return {
@@ -310,20 +386,22 @@ export function Door({ project, index, parts }: { project: Project; index: numbe
     shell.metalness = mix(0.4, 0.3, d)
     shell.envMapIntensity = mix(1.1, 0.8, d)
     keyboard.emissiveIntensity = mix(0.3, 0.04, d)
+    if (index === 2) parts.shared.glass.color.setRGB(mix(0.5, 1, d), mix(0.3, 1, d), mix(0.2, 1, d))
 
     const g = gear.current
-    const s = mix(0.3, world.portrait ? 0.78 : 0.8, out)
+    const s = mix(0.3, world.portrait ? 0.7 : 0.8, out)
     g.visible = out > 0.002
     g.scale.setScalar(s)
     // It comes out of the door in the air and settles on the floor.
-    g.position.set(-side * (world.portrait ? 0.4 : 0.3) * out, mix(-0.75, FLOOR + 0.045, out), mix(-0.4, 2.05, out))
+    g.position.set(-side * (world.portrait ? 0.52 : 0.3) * out, mix(-0.75, FLOOR + 0.045, out), mix(-0.4, world.portrait ? 1.35 : 2.05, out))
     g.rotation.set(0, side * mix(0.9, 0.07, out) + world.pointer.x * 0.06, 0)
     lid.current.rotation.x = mix(1.45, -0.14, step(r, 0.29, 0.48))
     const p = phone.current
     const late = step(r, 0.3, 0.52)
     p.visible = late > 0.002
-    p.scale.setScalar(mix(0.3, 0.76, late))
-    p.position.set(side * mix(0, world.portrait ? 1.3 : 1.56, late), mix(-0.4, FLOOR + 0.82, late), mix(0, 2.75, late))
+    const big = world.portrait ? 1.16 : 0.84
+    p.scale.setScalar(mix(0.3, big, late))
+    p.position.set(side * mix(0, world.portrait ? 1.12 : 1.62, late), mix(-0.4, FLOOR + 0.045 + 1.045 * big, late), mix(0, world.portrait ? 2.5 : 2.75, late))
     shadeA.current?.position.set(g.position.x, FLOOR + 0.03, g.position.z)
     shadeB.current?.position.set(p.position.x, FLOOR + 0.04, p.position.z - 0.02)
     parts.shadeA.uniforms.uPower.value = out * mix(1.6, 1.15, d)
@@ -345,7 +423,7 @@ export function Door({ project, index, parts }: { project: Project; index: numbe
     </group>
   )
   return (
-    <Stage name={project.id} size={[6.4, 5.5]} tall={[4.9, 5.5]}>
+    <Stage name={project.id} size={[6.9, 6.1]} tall={[4.9, 5.75]} shift={[0, -0.12]} tallShift={[0, 0.2]}>
       {/* Everything leans a little towards the viewer, so the floor can be seen. */}
       <group rotation={[0.13, 0, 0]}>
       <Glow material={parts.halo} size={[9.5, 8.5]} position={[0, 0, -1]} renderOrder={1} />
@@ -399,7 +477,7 @@ async function makeShared() {
     brass: new MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 1 }),
     shell: new MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.3, envMapIntensity: 0.8 }),
     dark: new MeshStandardMaterial({ color: '#0c0708', roughness: 0.25, metalness: 0.2 }),
-    glass: new MeshStandardMaterial({ color: '#ffd9b0', roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.22, depthWrite: false, side: DoubleSide }),
+    glass: new MeshBasicMaterial({ map: pane(), transparent: true, depthWrite: false, side: DoubleSide, toneMapped: false }),
     keyboard: new MeshStandardMaterial({ map: board, emissiveMap: board, emissive: '#a9bcff', emissiveIntensity: 0, roughness: 0.7, metalness: 0.1 }),
   }
 }

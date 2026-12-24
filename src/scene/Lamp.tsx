@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { BufferAttribute, BufferGeometry, Color, Group, LatheGeometry, MeshStandardMaterial, Points, ShaderMaterial, Vector2, Vector3 } from 'three'
+import { BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, Group, LatheGeometry, MeshStandardMaterial, Points, ShaderMaterial, TubeGeometry, Vector2, Vector3 } from 'three'
 import { Flame } from './Flame'
 import { Glow, paintLight, useGlow } from './glow'
 import { TO_SCREEN } from './glsl'
@@ -97,6 +97,8 @@ export function Lamp() {
   const brass = useMemo(() => new MeshStandardMaterial({ color: night.brass, metalness: 1, roughness: 0.2 }), [])
   const oil = useMemo(() => new MeshStandardMaterial({ color: '#6b2a06', metalness: 0.2, roughness: 0.06, emissive: '#ff6a12', emissiveIntensity: 0.6 }), [])
   const body = useMemo(() => new LatheGeometry(smoothOutline(), world.full ? 96 : 56), [])
+  // A twisted cotton wick: it lies in the oil and only its end stands up into the flame.
+  const wick = useMemo(() => new TubeGeometry(new CatmullRomCurve3([new Vector3(0.62, -0.05, 0.42), new Vector3(0.34, -0.05, 0.3), new Vector3(0.1, -0.03, 0.12), new Vector3(0.01, 0.03, 0.03), new Vector3(0, 0.1, 0.02)]), 30, 0.05, 10), [])
   const halo = useGlow('#ff4d12', 0.4, 0, 2.6)
   const heart = useGlow('#ffb055', 0.5, 0, 3)
   const spot = useMemo(() => new Vector3(), [])
@@ -135,11 +137,11 @@ export function Lamp() {
         <circleGeometry args={[0.86, 48]} />
       </mesh>
       <mesh position={[0, 0.03, 0]}>
-        <cylinderGeometry args={[0.055, 0.11, 0.2, 16]} />
-        <meshBasicMaterial color="#c98a4e" />
+        <primitive object={wick} attach="geometry" />
+        <meshBasicMaterial color="#d9a56b" />
       </mesh>
-      <mesh position={[0.008, 0.15, 0]} rotation={[0, 0, -0.16]}>
-        <cylinderGeometry args={[0.022, 0.056, 0.12, 12]} />
+      <mesh position={[-0.004, 0.13, 0.02]} rotation={[0, 0, 0.12]}>
+        <cylinderGeometry args={[0.026, 0.05, 0.09, 14]} />
         <meshBasicMaterial color="#3a1206" />
       </mesh>
       <Glow material={heart} size={[4.4, 3.6]} position={[0, 0.7, 0.35]} renderOrder={5} />

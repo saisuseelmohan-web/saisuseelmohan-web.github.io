@@ -94,7 +94,7 @@ void main(){
       if (s <= 0. || s >= 1.) continue;
       float turn = float(k) * 2.4 + floor(t * .36 + float(k) * .333) * 1.9;
       vec2 way = vec2(cos(turn), sin(turn) * .6) * (body * .74 + .2 * s * s);
-      float thin = .23 * sin(3.1416 * life) * pow(s + .12, .5) * pow(1. - s, 1.15) + .002;
+      float thin = .23 * sin(3.1416 * life) * smoothstep(0., .4, s) * pow(1. - s, 1.1) * 1.05 + .001;
       float rt = length(q - way) / thin;
       r = min(r, rt);
       tongue = max(tongue, smoothstep(1., .3, rt));
