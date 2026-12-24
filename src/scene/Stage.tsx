@@ -10,11 +10,12 @@ interface Props {
   /** Different design size on tall phone screens. */
   tall?: [number, number]
   shift?: [number, number]
+  tallShift?: [number, number]
   children: ReactNode
 }
 
 /** Places a chapter exactly on its empty space in the page and hides it when it is off the screen. */
-export function Stage({ name, size, tall, shift = [0, 0], children }: Props) {
+export function Stage({ name, size, tall, shift = [0, 0], tallShift = shift, children }: Props) {
   const group = useRef<Group>(null)
   useFrame(() => {
     const g = group.current
@@ -22,8 +23,9 @@ export function Stage({ name, size, tall, shift = [0, 0], children }: Props) {
     if (!g || !box) return
     g.visible = world.ready.has(name) && world.near(name) && world.street.weight < 0.92
     const [w, h] = world.portrait && tall ? tall : size
+    const move = world.portrait ? tallShift : shift
     const scale = Math.min(box.w / w, box.h / h)
-    g.position.set(box.x + shift[0] * scale, box.y + shift[1] * scale, 0)
+    g.position.set(box.x + move[0] * scale, box.y + move[1] * scale, 0)
     g.scale.setScalar(scale)
   }, -3)
   return (

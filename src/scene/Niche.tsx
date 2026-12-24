@@ -34,13 +34,13 @@ export function Niche() {
             // Daylight through the opening, and the shadow of the lamp in it.
             vec3 sun = normalize(vec3(-.5, .62, 1.05));
             vec3 q = p + sun * max(F - p.z, 0.) / sun.z;
-            float lit = smoothstep(.09, -.09, edge(q.xy)) * max(dot(n, sun), 0.);
+            float lit = smoothstep(.3, -.3, edge(q.xy)) * max(dot(n, sun), 0.);
             if (p.z < .5) { vec2 k = (p + sun * (-p.z / sun.z)).xy;
               float lamp = min(length((k - vec2(0., -.22)) / vec2(1.05, .34)) - 1., length((k - vec2(0., -1.98)) / vec2(.76, .2)) - 1.);
               lamp = min(lamp, max(abs(k.x) - .19, abs(k.y + 1.2) - .9));
-              lit *= mix(.12, 1., smoothstep(-.04, .16, lamp)); }
+              lit *= mix(.55, 1., smoothstep(-.3, .55, lamp)); }
             vec3 night = base * (vec3(.035, .016, .02) + vec3(1., .44, .14) * fire * 1.5 * uFlicker);
-            vec3 noon = base * (vec3(.62, .52, .5) + vec3(1.25, 1.08, .86) * lit + vec3(1., .5, .18) * fire * .55 * uFlicker);
+            vec3 noon = base * (vec3(.38, .28, .27) + vec3(.62, .5, .38) * lit + vec3(1., .47, .15) * fire * 1.75 * uFlicker);
             return mix(night, noon, uDay);
           }
 
@@ -63,17 +63,17 @@ export function Niche() {
               float g = fbm2(fl.xz * vec2(4., 7.));
               c = shade(fl, vec3(0., 1., 0.), mix(clay, vec3(.78, .36, .17), .6) * (.78 + .4 * g));
               float foot = length(fl.xz - vec2(0., -.13));
-              c *= 1. - .82 * exp(-max(foot - .7, 0.) * 4.2);
+              c *= (1. - .6 * exp(-max(foot - .72, 0.) * 3.2)) * (1. - .75 * exp(-max(foot - .74, 0.) * 16.));
               c *= mix(.45, 1., smoothstep(B, B + .6, fl.z)) * (fl.z < F ? mix(.55, 1., smoothstep(0., .4, R - abs(fl.x))) : 1.);
               c += mix(vec3(.5, .16, .03), vec3(.12, .05, .01), uDay) * exp(-dot(fl.xz * vec2(.5, .8), fl.xz * vec2(.5, .8))) * smoothstep(.75, 1.25, foot) * .5 * uFlicker;
-              a = 1.;
+              a = fl.z > F ? smoothstep(LW, LW - fwidth(fl.x) * 1.5, abs(fl.x)) : 1.;
             } else if (e < 0. && pf.y > Y0) {
               float tb = (B - F) / rd.z;
               float tw = (sign(rd.x) * R - pf.x) / (abs(rd.x) < 1e-5 ? 1e-5 : rd.x);
               vec3 n = vec3(-sign(rd.x), 0., 0.);
               if (pf.y + rd.y * tw > S) {
                 vec2 o = pf.xy - vec2(0., S); float A = max(dot(rd.xy, rd.xy), 1e-7), H = dot(o, rd.xy), C = dot(o, o) - R * R;
-                tw = (-H + sqrt(max(H * H - A * C, 0.))) / A;
+                float K = sqrt(max(H * H - A * C, 0.)); tw = H > 0. ? -C / (H + K) : (K - H) / A;
                 n = vec3(-normalize(o + rd.xy * tw), 0.);
               }
               vec3 p = pf + rd * min(tb, tw);

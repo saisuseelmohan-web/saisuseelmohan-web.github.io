@@ -301,8 +301,8 @@ function palm(k: Kit, x: number, z: number, height: number, lean: number) {
 
 function tree(k: Kit, x: number, z: number, s: number) {
   k.rod(0.05 * s, 0.09 * s, 1.2 * s, x, 0.6 * s, z, '#6e4a35')
-  const blobs = [[0, 1.55, 0, 0.55], [0.36, 1.36, 0.08, 0.38], [-0.36, 1.4, 0.05, 0.4], [0.12, 1.86, 0.02, 0.36], [-0.14, 1.2, 0.18, 0.32]]
-  blobs.forEach(([bx, by, bz, r], i) => k.add(() => new IcosahedronGeometry(r * s, 2), i % 2 ? '#6f8a3f' : '#5f7b39', x + bx * s, by * s, z + bz * s))
+  const blobs = [[0, 1.55, 0, 0.55], [0.36, 1.36, 0.08, 0.38], [-0.36, 1.4, 0.05, 0.4], [0.12, 1.86, 0.02, 0.36], [-0.14, 1.2, 0.18, 0.32], [0.3, 1.66, 0.2, 0.28], [-0.32, 1.7, 0.12, 0.27], [0.2, 1.2, 0.26, 0.25], [-0.5, 1.22, -0.05, 0.24], [0.54, 1.18, 0, 0.22]]
+  blobs.forEach(([bx, by, bz, r], i) => k.add(() => new IcosahedronGeometry(r * s, 5), i % 2 ? '#6f8a3f' : '#5f7b39', x + bx * s, by * s, z + bz * s))
 }
 
 /** A parked auto-rickshaw, built from a few simple shapes. */

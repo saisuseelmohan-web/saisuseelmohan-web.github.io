@@ -90,11 +90,11 @@ function Embers({ count }: { count: number }) {
 }
 
 const night = { brass: new Color('#e6ae4a') }
-const noon = { brass: new Color('#d6a53a') }
+const noon = { brass: new Color('#dd9f3c') }
 
 export function Lamp() {
   const root = useRef<Group>(null)
-  const brass = useMemo(() => new MeshStandardMaterial({ color: night.brass, metalness: 1, roughness: 0.27 }), [])
+  const brass = useMemo(() => new MeshStandardMaterial({ color: night.brass, metalness: 1, roughness: 0.2 }), [])
   const oil = useMemo(() => new MeshStandardMaterial({ color: '#6b2a06', metalness: 0.2, roughness: 0.06, emissive: '#ff6a12', emissiveIntensity: 0.6 }), [])
   const body = useMemo(() => new LatheGeometry(smoothOutline(), world.full ? 96 : 56), [])
   const halo = useGlow('#ff4d12', 0.4, 0, 2.6)
@@ -107,7 +107,13 @@ export function Lamp() {
     const t = world.time
     const flicker = 0.88 + 0.08 * Math.sin(t * 9.1) * Math.sin(t * 5.3) + 0.06 * Math.sin(t * 2.7) + world.flare * 0.5
     brass.color.lerpColors(night.brass, noon.brass, d)
-    brass.envMapIntensity = mix(0.85, 1.05, d)
+    brass.envMapIntensity = mix(0.9, 1.7, d)
+    // Inside the niche the brass always mirrors the dark niche and its flame, so it keeps clear dark and bright bands by day.
+    const niche = world.surroundings[0]
+    if (brass.envMap !== niche) {
+      brass.envMap = niche
+      brass.needsUpdate = true
+    }
     oil.emissiveIntensity = mix(1.1, 0.9, d) * flicker
     oil.envMapIntensity = mix(1, 0.3, d)
     halo.uniforms.uPower.value = mix(0.3, 0.2, d) * flicker
@@ -129,11 +135,11 @@ export function Lamp() {
         <circleGeometry args={[0.86, 48]} />
       </mesh>
       <mesh position={[0, 0.03, 0]}>
-        <cylinderGeometry args={[0.03, 0.075, 0.2, 14]} />
+        <cylinderGeometry args={[0.055, 0.11, 0.2, 16]} />
         <meshBasicMaterial color="#c98a4e" />
       </mesh>
       <mesh position={[0.008, 0.15, 0]} rotation={[0, 0, -0.16]}>
-        <cylinderGeometry args={[0.012, 0.031, 0.09, 12]} />
+        <cylinderGeometry args={[0.022, 0.056, 0.12, 12]} />
         <meshBasicMaterial color="#3a1206" />
       </mesh>
       <Glow material={heart} size={[4.4, 3.6]} position={[0, 0.7, 0.35]} renderOrder={5} />

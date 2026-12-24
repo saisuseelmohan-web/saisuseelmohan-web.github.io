@@ -72,7 +72,7 @@ function planRoute(): Key[] {
   const p = boxes.portrait
   if (p) {
     // Once around the arch of the photo.
-    const arc: [number, number, number][] = [[0.14, -0.72, -0.5], [0.24, -0.72, 0.2], [0.33, 0, 0.72], [0.42, 0.72, 0.2], [0.52, 0.72, -0.5]]
+    const arc: [number, number, number][] = [[0.16, -0.66, -0.5], [0.28, -0.66, 0.2], [0.4, 0, 0.64], [0.52, 0.62, 0.3], [0.68, 0.66, -0.5]]
     arc.forEach(([reach, x, y]) => add(scrollAt('portrait', reach), v(p.x + x * p.w, p.y + y * p.h, 0.05)))
   }
   if (boxes.card) {
@@ -194,7 +194,7 @@ export function Sparks() {
     // Power: asleep inside the flame, awake on the way, resting beside the photo, gone into the card.
     const H = world.height
     const leave = step(y, H * 0.05, H * 0.16)
-    const rest = 1 - step(world.reach('about'), 0.4, 0.49) * (1 - step(world.reach('card'), 0.02, 0.14))
+    const rest = 1 - step(world.reach('about'), 0.6, 0.69) * (1 - step(world.reach('card'), 0.02, 0.14))
     const intoCard = step(world.reach('card'), 0.3, 0.42)
     const split = step(world.reach(`service-${services[world.portrait ? 4 : 1].id}`), 0.14, 0.26)
     const joined = step(world.reach(`service-${services[5].id}`), 0.86, 0.99)

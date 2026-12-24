@@ -29,7 +29,7 @@ import { laptops } from '../data/pictures'
           <li>
             <a href={`#${p.id}`}>
               <Image src={laptops[p.id]} alt={p.laptopAlt} widths={[240, 360]} sizes="(min-width: 600px) 180px, 30vw" loading="eager" />
-              {p.short}
+              <span>{p.short}<small>{p.kind.replace(' in Eluru', '').replace(/ since .*/, '')}</small></span>
             </a>
           </li>
         ))

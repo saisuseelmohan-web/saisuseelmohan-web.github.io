@@ -456,7 +456,8 @@ html[data-scene='on'] [data-ready] .still {
   font-size: var(--size-h1);
 }
 .hero__stage {
-  height: clamp(210px, 39svh, 400px);
+  height: clamp(230px, 44svh, 430px);
+  margin-bottom: 14px;
   margin-inline: calc(var(--gutter) * -1);
   touch-action: pan-y;
 }
@@ -498,6 +499,12 @@ html[data-scene='on'] [data-ready] .still {
   text-decoration: none;
   font-size: 1rem;
   line-height: 1.2;
+}
+.proof small {
+  display: block;
+  margin-top: 3px;
+  color: var(--text-2);
+  font-size: 1rem;
 }
 .proof img {
   width: 100%;
@@ -797,13 +804,13 @@ html[data-mode='3d'] .street__text {
   }
   .service {
     grid-template-columns: 1fr;
+    align-content: start;
     gap: 10px;
   }
-  .service:nth-child(3n + 2) {
-    transform: translateY(72px);
-  }
   .service__stage {
-    height: clamp(180px, 17vw, 260px);
+    height: clamp(180px, 16vw, 250px);
+    aspect-ratio: 1;
+    margin-left: clamp(-34px, -2.1vw, -20px);
   }
 }
 
@@ -885,7 +892,7 @@ html[data-mode='3d'] .street__text {
 
 /* ---------- About ---------- */
 .about {
-  padding-top: clamp(76px, 8vw, 128px);
+  padding-block: clamp(84px, 8vw, 128px) clamp(28px, 4vw, 64px);
 }
 .about__row {
   display: grid;
@@ -893,15 +900,15 @@ html[data-mode='3d'] .street__text {
   align-items: center;
 }
 .about__photo {
-  width: 148px;
-  height: 186px;
+  width: 208px;
+  height: 262px;
   object-fit: cover;
-  border-radius: 74px 74px 12px 12px;
-  background: #f3e3d2;
+  border-radius: 104px 104px 12px 12px;
+  background: radial-gradient(circle at 50% 38%, #ffb367 0, #d9652b 46%, #8a2413 100%);
   box-shadow: 0 0 0 5px var(--page), 0 0 0 8px var(--ember);
 }
 .about__row h2 {
-  font-size: clamp(1.75rem, 1.3rem + 1.9vw, 3rem);
+  font-size: clamp(1.9rem, 1.2rem + 2.7vw, 4rem);
 }
 @media (min-width: 768px) {
   .about__row {
@@ -909,9 +916,10 @@ html[data-mode='3d'] .street__text {
     gap: clamp(32px, 5vw, 80px);
   }
   .about__photo {
-    width: 196px;
-    height: 246px;
-    border-radius: 98px 98px 14px 14px;
+    width: clamp(240px, 25vw, 380px);
+    height: auto;
+    aspect-ratio: 196 / 246;
+    border-radius: 999px 999px 16px 16px;
   }
 }
 
@@ -952,6 +960,7 @@ html[data-mode='3d'] .street__text {
 }
 .turn {
   justify-self: center;
+  margin-top: 18px;
   margin-bottom: 26px;
   min-height: 48px;
   padding: 0 20px;
@@ -961,6 +970,11 @@ html[data-mode='3d'] .street__text {
   color: var(--text);
   font: inherit;
   cursor: pointer;
+}
+@media (min-width: 1024px) {
+  .turn {
+    margin-top: -34px;
+  }
 }
 .turn:hover {
   border-color: var(--ember);

@@ -57,73 +57,77 @@ void main(){
   float jitter = ign(gl_FragCoord.xy + fract(t) * 7.);
   vec3 light = vec3(0.);
   float alpha = 0.;
-  float breathe = .93 + .09 * n3(vec3(t * .9, 3.3, 7.7)).x + uFlare * .16;
+  float breathe = .9 + .1 * n3(vec3(t * .9, 3.3, 7.7)).x + uFlare * .1;
 
   // Only walk through the part of the box where there can be flame.
   float tall = xy.y / (3. * breathe);
-  float reachable = mix(.4, .98, smoothstep(0., .38, tall)) * (1. - .42 * smoothstep(.68, 1.1, tall));
+  float reachable = mix(.36, .94, smoothstep(0., .34, tall)) * (1. - .4 * smoothstep(.6, 1.05, tall));
   float off = xy.x - uBend.x * max(tall, 0.) * max(tall, 0.) * 1.25;
   float chord = reachable * reachable - off * off;
   float halfway = sqrt(max(chord, 0.));
   float dz = 2. * halfway / float(STEPS);
   float middle = uBend.y * max(tall, 0.) * max(tall, 0.) * .5;
+  float up = clamp(tall, 0., 1.);
+
+  // The whole body sways as one piece, more towards the tip, so nothing can break off into a ball.
+  float loose = smoothstep(.1, .95, up);
+  vec2 sway = (n3(vec3(xy.y * .62 - t * 1.5, 2.3, 5.1)).xz - .5) * .74 * loose + (n3(vec3(xy.y * 1.5 - t * 2.7, 8.3, 1.7)).xz - .5) * .24 * loose;
+  // Teardrop: hugs the wick, full low belly, long tip that ends in a point.
+  float x0 = clamp((tall + .035) / 1.035, 0., 1.);
+  float body = 1.78 * pow(x0, .62) * pow(1. - x0, 1.45) * (1. + .1 * sin(up * 9. - t * 4.1));
 
   for (int i = 0; i < STEPS; i++) {
-    if (chord <= 0. || tall < -.04 || tall > 1.12) break;
+    if (chord <= 0. || tall < -.035 || tall > 1.) break;
     float z = middle - halfway + (float(i) + jitter) * dz;
-    vec3 p = vec3(xy.x * (1. - z * .06), xy.y, z);
-    float h = p.y / (3. * breathe);
-    float up = max(h, 0.);
+    vec2 q = vec2(xy.x * (1. - z * .06) - uBend.x * up * up * 1.25, z - uBend.y * up * up * .5) - sway;
+    // Fine ragged edge, stretched upwards like real fire.
+    vec3 fine = n3(vec3(q.x * 3.4 + 9., xy.y * 1.15 - t * 2.9, q.y * 3.4)).xyz - .5;
+    q += fine.xz * .2 * loose;
+    float r = length(q) / (body + .004);
 
-    // The pointer's wind bends the flame more at the tip than at the wick.
-    p.x -= uBend.x * up * up * 1.25;
-    p.z -= uBend.y * up * up * .5;
+    // Three thin tongues climb out of the body, taper to a point and die. Each grows from inside the body.
+    float tongue = 0.;
+    for (int k = 0; k < 3; k++) {
+      float life = fract(t * .36 + float(k) * .333);
+      float from = .1 + life * .34;
+      float s = (tall - from) / (.3 + .16 * life);
+      if (s <= 0. || s >= 1.) continue;
+      float turn = float(k) * 2.4 + floor(t * .36 + float(k) * .333) * 1.9;
+      vec2 way = vec2(cos(turn), sin(turn) * .6) * (body * .74 + .2 * s * s);
+      float thin = .23 * sin(3.1416 * life) * pow(s + .12, .5) * pow(1. - s, 1.15) + .002;
+      float rt = length(q - way) / thin;
+      r = min(r, rt);
+      tongue = max(tongue, smoothstep(1., .3, rt));
+    }
+    if (r > 1.) continue;
 
-    // Two layers of rising turbulence, calm near the wick.
-    vec3 slow = n3(vec3(p.x * 1.25, p.y * .72 - t * 1.05, p.z * 1.25 + 4.)).xyz - .5;
-    vec3 quick = n3(vec3(p.x * 2.7 + 9., p.y * 1.5 - t * 2.1, p.z * 2.7)).xyz - .5;
-    float loose = smoothstep(.02, .62, up);
-    p.xz += slow.xz * 1.05 * loose + quick.xz * .42 * loose;
-    float lift = up + (slow.y * .34 + quick.y * .16) * loose;
+    // Bright folds run upwards through the body.
+    float fold = n3(vec3(q.x * 5.2, xy.y * .95 - t * 2.5, q.y * 5.2 + 3.)).y;
+    float vein = n3(vec3(q.x * 9.5 + 4., xy.y * 1.5 - t * 3.4, q.y * 9.5)).x;
+    float inner = smoothstep(.3, .78, fold * .7 + vein * .3);
+    // Crisp near the wick, softer near the tip.
+    float edge = smoothstep(1., mix(.8, .3, up), r);
+    // The cool, see-through heart around the wick.
+    float cool = exp(-pow(up / .085, 2.) - r * r * 2.2);
+    float d = edge * (.3 + 1.9 * inner + .5 * tongue) * (1. - .86 * cool) * smoothstep(1., .8, tall) * max(smoothstep(.0, .05, body), tongue);
 
-    // Teardrop outline: narrow wick, full belly, long thin tip.
-    float belly = smoothstep(-.05, .2, lift) * pow(max(1. - lift, 0.), .82);
-    float radius = .66 * belly * (1. + .2 * sin(lift * 7. - t * 2.3)) + .012;
-    float r = length(p.xz) / radius;
-    if (r > 1.35) continue;
-
-    // Thin folded sheets, like silk. They look bright where a fold is seen edge-on.
-    vec2 q = p.xz / radius;
-    vec2 q1 = rot(up * 2.9 + t * .32) * q;
-    vec2 q2 = rot(-up * 2.1 - t * .24 + 1.9) * q;
-    float s1 = abs(q1.x + .42 * sin(q1.y * 2.5 + up * 5. - t * 1.7) + slow.y * .7);
-    float s2 = abs(q2.x + .38 * sin(q2.y * 2.9 - up * 4. - t * 1.3) - .22 + quick.y * .6);
-    float skin = abs(r - .84);
-    float sheets = exp(-s1 * 9.5) + .8 * exp(-s2 * 11.) + .5 * exp(-skin * 9.);
-    float veil = .14 * exp(-r * r * 1.5);
-    float mask = smoothstep(1.3, .72, r) * smoothstep(-.03, .06, h) * smoothstep(1.04, .72, lift);
-    float d = (sheets + veil) * mask;
-
-    // Heat: pale gold low in the heart, ember in the body, crimson at the rim and the tip.
-    float heat = clamp(1.22 - r * .62 - lift * .74 + sheets * .1, 0., 1.);
-    vec3 night = mix(vec3(.42, .012, .02), vec3(1., .11, .012), smoothstep(.0, .36, heat));
-    night = mix(night, vec3(1., .42, .055), smoothstep(.3, .66, heat));
-    night = mix(night, vec3(1., .8, .36), smoothstep(.62, 1., heat));
-    // By day the same flame is painted: crimson rim, orange body, golden folds and heart.
-    float paintHeat = clamp(1.22 - r * .82 - lift * .62 + (sheets - .55) * .5, 0., 1.);
-    vec3 noon = mix(vec3(.36, .002, .022), vec3(.74, .022, .012), smoothstep(.0, .3, paintHeat));
-    noon = mix(noon, vec3(1., .19, .006), smoothstep(.24, .56, paintHeat));
-    noon = mix(noon, vec3(1., .58, .07), smoothstep(.54, .95, paintHeat));
+    float heat = clamp(1.04 - r * .5 - up * .7 + (inner - .45) * .6 - cool * .6, 0., 1.);
+    vec3 night = mix(vec3(.42, .012, .02), vec3(1., .11, .012), smoothstep(.0, .34, heat));
+    night = mix(night, vec3(1., .4, .05), smoothstep(.28, .6, heat));
+    night = mix(night, vec3(1., .84, .42), smoothstep(.58, .98, heat));
+    vec3 noon = mix(vec3(.5, .004, .02), vec3(.95, .08, .01), smoothstep(.0, .3, heat));
+    noon = mix(noon, vec3(1., .3, .012), smoothstep(.26, .56, heat));
+    noon = mix(noon, vec3(1., .74, .18), smoothstep(.54, .95, heat));
     vec3 c = mix(night, noon, uDay);
 
-    float a = 1. - exp(-d * dz * mix(4.6, 9.5, uDay));
-    light += (1. - alpha) * a * c * mix(1.55 + heat * 1.5, 1.08, uDay);
+    float a = 1. - exp(-d * dz * 4.2);
+    light += (1. - alpha) * a * c * mix(1.15 + heat * 1.05, 1.08, uDay);
     alpha += (1. - alpha) * a;
     if (alpha > .985) break;
   }
   // A small blue-violet root at the wick, as in a real oil flame.
-  float root = exp(-pow(length((xy - vec2(0., .1)) * vec2(3.4, 5.)), 2.));
-  light += vec3(.10, .07, .42) * root * (1. - uDay) * .7;
+  float root = exp(-pow(length((xy - vec2(0., .1)) * vec2(4.6, 4.6)), 2.));
+  light += vec3(.10, .07, .42) * root * (1. - uDay) * 1.1;
   result = vec4(light, alpha);
 }
 `
@@ -163,7 +167,7 @@ export function Flame() {
   const gl = useThree((s) => s.gl)
   const mesh = useRef<Mesh>(null)
   const parts = useMemo(() => {
-    const [w, h] = world.full ? [256, 384] : [168, 252]
+    const [w, h] = world.full ? [288, 432] : [184, 276]
     const target = new WebGLRenderTarget(w, h, { type: HalfFloatType, depthBuffer: false })
     const marcher = new ShaderMaterial({
       glslVersion: GLSL3,

@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { BufferGeometry, Group, MeshStandardMaterial, Path, Shape, SphereGeometry, TorusGeometry } from 'three'
+import { BufferGeometry, Group, LatheGeometry, MeshStandardMaterial, Path, Shape, SphereGeometry, TorusGeometry, Vector2 } from 'three'
 import type { services } from '../data/site'
 import { Glow, makeGlow } from './glow'
 import { forge, heatUniforms } from './heat'
@@ -22,34 +22,35 @@ type ServiceId = (typeof services)[number]['id']
 
 /** Six small objects, built from simple shapes: enamel for the body, brass for the details. */
 const build: Record<ServiceId, () => Promise<Made>> = {
+  // A painted shop signboard, hanging on two chains.
   website: async () => {
     const e = new Kit()
     const m = new Kit()
-    e.slab(roundedRect(2.05, 1.56, 0.14), 0.16, 0, 0, -0.1, RED, undefined, 0.03)
-    e.slab(roundedRect(1.8, 1.02, 0.06), 0.03, 0, -0.14, 0.09, PALE, undefined, 0.01)
-    e.slab(roundedRect(0.78, 0.44, 0.04), 0.03, -0.42, 0.06, 0.13, DEEP, undefined, 0.008)
-    e.slab(roundedRect(0.62, 0.09, 0.04), 0.02, 0.44, 0.19, 0.13, DEEP).slab(roundedRect(0.62, 0.09, 0.04), 0.02, 0.44, 0.02, 0.13, '#d99b7a')
-    e.slab(roundedRect(1.52, 0.09, 0.04), 0.02, -0.02, -0.33, 0.13, '#d99b7a')
-    m.slab(roundedRect(0.46, 0.17, 0.08), 0.05, 0.36, -0.17, 0.13, GOLD, undefined, 0.012)
-    for (let i = 0; i < 3; i++) m.add(new SphereGeometry(0.062, 18, 12), GOLD, -0.83 + i * 0.19, 0.59, 0.1)
-    const arrow = new Shape()
-    ;[[0, 0], [0, -0.52], [0.13, -0.4], [0.22, -0.6], [0.31, -0.56], [0.22, -0.37], [0.39, -0.37]].forEach(([x, y], i) => (i ? arrow.lineTo(x, y) : arrow.moveTo(x, y)))
-    m.slab(arrow, 0.08, 0.52, -0.16, 0.3, GOLD, undefined, 0.025)
+    m.rod(0.045, 0.045, 2.1, 0, 1.12, 0, GOLD, { rz: Math.PI / 2 }, 18)
+    for (const x of [-1.07, 1.07]) m.add(new SphereGeometry(0.095, 18, 12), GOLD, x, 1.12, 0)
+    for (const x of [-0.68, 0.68]) for (let i = 0; i < 4; i++) m.add(new TorusGeometry(0.068, 0.02, 8, 20), GOLD, x, 1.0 - i * 0.105, 0, { ry: i % 2 ? Math.PI / 2 : 0 })
+    e.slab(roundedRect(2, 1.42, 0.16), 0.14, 0, -0.12, -0.08, RED, undefined, 0.035)
+    m.slab(roundedRect(1.78, 1.2, 0.1), 0.02, 0, -0.12, 0.09, GOLD, undefined, 0.006)
+    e.slab(roundedRect(1.7, 1.12, 0.08), 0.02, 0, -0.12, 0.105, PALE, undefined, 0.006)
+    e.slab(roundedRect(1.7, 0.24, 0.06), 0.02, 0, 0.32, 0.125, DEEP, undefined, 0.006)
+    for (let i = 0; i < 3; i++) m.add(new SphereGeometry(0.045, 14, 10), GOLD, -0.7 + i * 0.15, 0.32, 0.15)
+    e.slab(roundedRect(0.62, 0.52, 0.05), 0.02, -0.44, -0.24, 0.125, RED, undefined, 0.006)
+    for (const [y, w] of [[-0.05, 0.72], [-0.22, 0.72], [-0.39, 0.46]]) e.slab(roundedRect(w, 0.08, 0.035), 0.015, 0.03 + w / 2, y, 0.125, '#c98a63')
     return { enamel: await e.build(), metal: await m.build() }
   },
+  // A brass temple bell with a red cord.
   booking: async () => {
     const e = new Kit()
     const m = new Kit()
-    const b = new Shape()
-    b.absellipse(0, 0.08, 1.02, 0.84, -2.05, Math.PI * 2 - 2.42, false)
-    b.lineTo(-0.94, -0.92)
-    e.slab(b, 0.3, 0, 0, -0.16, RED, undefined, 0.06)
-    const inner = new Shape()
-    inner.absellipse(0, 0.08, 0.84, 0.67, 0, Math.PI * 2, false)
-    e.slab(inner, 0.03, 0, 0, 0.19, PALE, undefined, 0.012)
-    const tick = new Shape()
-    ;[[-0.46, 0.08], [-0.3, 0.24], [-0.1, 0.03], [0.32, 0.47], [0.47, 0.32], [-0.1, -0.28]].forEach(([x, y], i) => (i ? tick.lineTo(x, y) : tick.moveTo(x, y)))
-    m.slab(tick, 0.12, 0, 0, 0.23, GOLD, undefined, 0.03)
+    const side: [number, number][] = [[0, 0.62], [0.2, 0.61], [0.36, 0.52], [0.45, 0.34], [0.5, 0.08], [0.56, -0.2], [0.67, -0.46], [0.84, -0.66], [0.9, -0.74], [0.88, -0.8], [0.8, -0.79], [0.6, -0.5], [0.45, -0.1], [0.3, 0.4], [0, 0.5]]
+    m.add(new LatheGeometry(side.map(([x, y]) => new Vector2(x, y)).reverse(), 56), GOLD)
+    for (const [y, r] of [[-0.42, 0.665], [-0.5, 0.71], [0.28, 0.475]]) m.add(new TorusGeometry(r, 0.022, 10, 56), GOLD, 0, y, 0, { rx: Math.PI / 2 })
+    m.add(new TorusGeometry(0.17, 0.05, 14, 36), GOLD, 0, 0.78, 0)
+    m.rod(0.035, 0.035, 0.7, 0, -0.62, 0, GOLD).add(new SphereGeometry(0.17, 24, 16), GOLD, 0, -0.96, 0)
+    e.add(new TorusGeometry(0.21, 0.07, 14, 36), RED, 0, 1.02, 0, { ry: 1.2 })
+    for (const x of [-1, 1]) e.add(new SphereGeometry(0.2, 20, 14), RED, x * 0.24, 1.08, 0.04, { rz: x * 0.5 }, [1.25, 0.62, 0.5])
+    for (const x of [-1, 1]) e.slab(roundedRect(0.13, 0.62, 0.03), 0.03, x * 0.15, 0.74, 0.5, RED, { rz: x * 0.24, rx: -0.22 }, 0.008)
+    e.add(new TorusGeometry(0.585, 0.05, 12, 56), DEEP, 0, -0.27, 0, { rx: Math.PI / 2 })
     return { enamel: await e.build(), metal: await m.build() }
   },
   maps: async () => {
@@ -71,31 +72,50 @@ const build: Record<ServiceId, () => Promise<Made>> = {
     m.add(new TorusGeometry(0.3, 0.05, 14, 44), GOLD, 0, 0.42, 0.17)
     return { enamel: await e.build(), metal: await m.build() }
   },
+  // A storm lantern that is kept burning.
   upkeep: async () => {
     const e = new Kit()
     const m = new Kit()
-    for (let i = 0; i < 3; i++) {
-      const y = 0.68 - i * 0.68
-      e.slab(roundedRect(1.9, 0.52, 0.1), 0.78, 0, y, -0.44, i === 1 ? DEEP : RED, undefined, 0.03)
-      m.add(new SphereGeometry(0.07, 18, 12), GOLD, -0.7, y, 0.38).add(new SphereGeometry(0.07, 18, 12), GOLD, -0.48, y, 0.38)
-      for (let k = 0; k < 5; k++) e.slab(roundedRect(0.055, 0.26, 0.027), 0.02, 0.22 + k * 0.13, y, 0.37, PALE)
-    }
-    for (const x of [-0.72, 0.72]) for (const y of [0.34, -0.34]) m.rod(0.06, 0.06, 0.2, x, y, -0.05, GOLD)
+    e.rod(0.62, 0.7, 0.34, 0, -0.98, 0, RED, undefined, 48).rod(0.5, 0.62, 0.12, 0, -0.75, 0, DEEP, undefined, 48)
+    m.add(new TorusGeometry(0.69, 0.035, 10, 56), GOLD, 0, -1.13, 0, { rx: Math.PI / 2 })
+    m.rod(0.42, 0.46, 0.1, 0, -0.64, 0, GOLD, undefined, 40)
+    const glass: [number, number][] = [[0.3, -0.58], [0.42, -0.42], [0.47, -0.2], [0.42, 0.06], [0.31, 0.28], [0.27, 0.36]]
+    e.add(new LatheGeometry(glass.map(([x, y]) => new Vector2(x, y)), 44), '#ffd79a')
+    e.add(new SphereGeometry(0.17, 20, 16), '#ff8a1c', 0, -0.2, 0.36, {}, [0.8, 1.7, 0.5])
+    m.rod(0.3, 0.36, 0.12, 0, 0.41, 0, GOLD, undefined, 40)
+    e.rod(0.2, 0.46, 0.26, 0, 0.6, 0, RED, undefined, 44)
+    m.rod(0.17, 0.17, 0.12, 0, 0.78, 0, GOLD, undefined, 30)
+    for (const x of [-1, 1]) m.rod(0.042, 0.042, 1.3, x * 0.63, -0.18, 0, GOLD).rod(0.036, 0.036, 0.42, x * 0.45, 0.5, 0, GOLD, { rz: x * 1.2 })
+    m.add(new TorusGeometry(0.56, 0.032, 10, 48, Math.PI), GOLD, 0, 0.62, 0)
+    m.add(new TorusGeometry(0.505, 0.022, 8, 44), GOLD, 0, -0.18, 0, { rx: Math.PI / 2 })
     return { enamel: await e.build(), metal: await m.build() }
   },
+  // Two wheels that turn each other: work that runs by itself.
   ai: async () => {
     const e = new Kit()
     const m = new Kit()
-    const dots: [number, number, number, number][] = [[0, 0, 0.1, 0.38], [-0.88, 0.62, -0.1, 0.22], [0.86, 0.7, -0.15, 0.25], [0.94, -0.52, 0.1, 0.21], [-0.72, -0.72, 0.08, 0.26], [0.08, 1.02, -0.05, 0.16], [0.16, -1.0, -0.05, 0.17]]
-    dots.forEach(([x, y, z, r], i) => {
-      e.add(new SphereGeometry(r, 30, 20), i === 0 ? RED : i % 2 ? PALE : DEEP, x, y, z)
-      if (i) {
-        const long = Math.hypot(x, y)
-        m.rod(0.045, 0.045, long, x / 2, y / 2, (z + 0.1) / 2, GOLD, { rz: Math.atan2(y, x) - Math.PI / 2 })
-        m.add(new TorusGeometry(r * 1.02, 0.028, 10, 34), GOLD, x, y, z)
+    const wheel = (r: number, teeth: number, turn: number) => {
+      const s = new Shape()
+      const n = teeth * 4
+      for (let i = 0; i <= n; i++) {
+        const a = ((i + 0.5) / n) * Math.PI * 2 + turn
+        const out = i % 4 < 2 ? r : r * 0.84
+        if (i) s.lineTo(Math.cos(a) * out, Math.sin(a) * out)
+        else s.moveTo(Math.cos(a) * out, Math.sin(a) * out)
       }
-    })
-    m.add(new TorusGeometry(0.46, 0.045, 12, 48), GOLD, 0, 0, 0.1, { rx: 0.5, ry: 0.35 })
+      const hole = new Path()
+      hole.absarc(0, 0, r * 0.52, 0, Math.PI * 2, true)
+      s.holes.push(hole)
+      return s
+    }
+    e.slab(wheel(0.86, 12, 0.1), 0.2, -0.3, -0.26, -0.1, RED, undefined, 0.03)
+    m.add(new TorusGeometry(0.46, 0.05, 12, 48), GOLD, -0.3, -0.26, 0.12)
+    for (let i = 0; i < 3; i++) m.rod(0.055, 0.055, 0.9, -0.3, -0.26, 0.02, GOLD, { rz: (i * Math.PI) / 3 })
+    m.add(new SphereGeometry(0.18, 24, 16), GOLD, -0.3, -0.26, 0.08)
+    m.slab(wheel(0.54, 8, 0.3), 0.18, 0.72, 0.66, -0.08, GOLD, undefined, 0.025)
+    e.add(new TorusGeometry(0.3, 0.045, 12, 40), DEEP, 0.72, 0.66, 0.13)
+    e.add(new SphereGeometry(0.17, 24, 16), RED, 0.72, 0.66, 0.05)
+    for (let i = 0; i < 2; i++) m.rod(0.04, 0.04, 0.56, 0.72, 0.66, 0.02, GOLD, { rz: (i * Math.PI) / 2 + 0.4 })
     return { enamel: await e.build(), metal: await m.build() }
   },
   custom: async () => {
@@ -119,7 +139,7 @@ export async function buildService(id: ServiceId) {
     metal: forge(new MeshStandardMaterial({ vertexColors: true, roughness: 0.24, metalness: 1 }), heat),
     halo: makeGlow('#ff4a12', 0, 0, 2.3),
     warm: 0,
-    turn: -1.5,
+    turn: -0.95,
   }
 }
 
@@ -138,7 +158,7 @@ export function Service({ id, index, parts }: { id: ServiceId; index: number; pa
     parts.warm = ease(parts.warm, hot, 7, delta)
     parts.heat.uHeat.value = parts.warm
     spin.current.scale.setScalar(0.35 + 0.65 * made)
-    parts.turn = ease(parts.turn, mix(-1.5, -0.3, step(r, 0.12, 0.34)) + world.pointer.x * 0.3, 6, delta)
+    parts.turn = ease(parts.turn, mix(-0.95, -0.3, step(r, 0.12, 0.34)) + world.pointer.x * 0.3, 6, delta)
     spin.current.visible = made > 0.001
     spin.current.rotation.set(0.14 - world.pointer.y * 0.16, parts.turn + Math.sin(world.time * 0.6 + index) * 0.08, 0)
     spin.current.position.y = Math.sin(world.time * 0.9 + index * 1.3) * 0.045

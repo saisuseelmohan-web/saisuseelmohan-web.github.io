@@ -206,7 +206,33 @@ const spillShader = {
       vec3 c = mix(vec3(1., .42, .11), vec3(1., .62, .28), uDay);
       a *= mix(.75, .62, uDay) * smoothstep(4.0, 1.6, d) * smoothstep(4.4, 3., abs(vP.x));
       float shade = uDay * .28 * exp(-pow(length(vP.xz * vec2(.42, 1.)), 2.));
-      gl_FragColor = vec4(toScreen(c) * a, a * uDay * .85 + shade * (1. - a));
+      vec4 lit = vec4(toScreen(c) * a, a * uDay * .85 + shade * (1. - a));
+      // Floor tiles, so nothing hangs in the air.
+      float af = smoothstep(3.2, 2.2, abs(vP.x)) * smoothstep(3.5, 1.2, d) * smoothstep(-.3, .0, vP.z) * .95;
+      vec2 tile = abs(fract(vP.xz * vec2(1.1, 1.1) + vec2(.5, .1)) - .5);
+      float joint = smoothstep(.485, .5, max(tile.x, tile.y)) * .3;
+      vec3 stone = mix(vec3(.05, .016, .012), vec3(.62, .36, .2), uDay) * (.8 + .4 * vnoise(vP.xz * vec2(2.3, 3.1))) * (1. - joint);
+      gl_FragColor = vec4(lit.rgb + toScreen(stone) * af * (1. - lit.a), lit.a + af * (1. - lit.a));
+    }`,
+}
+
+/** The piece of wall around each door: plaster, a red-ochre skirting and the light that comes out of the door. */
+const wallShader = {
+  vertexShader: spillShader.vertexShader,
+  fragmentShader: /* glsl */ `
+    varying vec3 vP; uniform float uDay, uOpen; uniform vec3 uTint; ${TO_SCREEN}${HASH}
+    void main(){
+      vec2 p = vP.xy;
+      float a = smoothstep(3.2, 2.2, abs(p.x)) * smoothstep(3., 1.9, p.y) * step(${FLOOR.toFixed(2)}, p.y);
+      vec2 out2 = max(abs(p - vec2(0., -.1)) - vec2(${(W / 2).toFixed(2)}, 2.), 0.);
+      float glow = exp(-length(out2) * 1.15) * uOpen;
+      float g = vnoise(p * 2.1) * .6 + vnoise(p * 9.) * .25 + vnoise(p * 31.) * .15;
+      vec3 night = vec3(.075, .02, .018) * (.7 + .6 * g) + vec3(.34, .085, .018) * glow * (.75 + .5 * g);
+      vec3 noon = uTint * (.84 + .26 * g) * mix(.86, 1.06, smoothstep(3., -3., p.x - p.y)) + vec3(.16, .08, .02) * glow;
+      float skirt = smoothstep(.02, .0, p.y - (${FLOOR.toFixed(2)} + .42));
+      night = mix(night, vec3(.09, .012, .012) * (.8 + .4 * g) + vec3(.2, .03, .008) * glow, skirt);
+      noon = mix(noon, vec3(.33, .045, .03) * (.85 + .3 * g), skirt);
+      gl_FragColor = vec4(toScreen(mix(night, noon, uDay)) * a, a);
     }`,
 }
 
@@ -224,7 +250,8 @@ export async function buildDoor(project: Project, index: number) {
   }
   const wide = laptops[project.id]
   const tall = phones[project.id]
-  const uniforms = { uDay: { value: 0 }, uOpen: { value: 0 }, uArch: { value: index === 0 ? 1 : 0 } }
+  const tint = [[0.86, 0.56, 0.33], [0.9, 0.66, 0.36], [0.82, 0.6, 0.45]][index]
+  const uniforms = { uDay: { value: 0 }, uOpen: { value: 0 }, uArch: { value: index === 0 ? 1 : 0 }, uTint: { value: tint } }
   const [wideScreen, tallScreen] = await Promise.all([load(wide.src), load(tall.src)])
   await breathe()
   return {
@@ -236,6 +263,7 @@ export async function buildDoor(project: Project, index: number) {
     tallShape: screen(0.91, 1.97, 0.115, tall),
     room: new ShaderMaterial({ ...roomShader, uniforms }),
     spill: new ShaderMaterial({ ...paintLight, ...spillShader, uniforms }),
+    wall: new ShaderMaterial({ ...paintLight, ...wallShader, uniforms }),
     halo: makeGlow('#ff5a18', 0, 0, 2.2),
     shadeA: makeGlow('#200604', 0, 1, 1.35),
     shadeB: makeGlow('#200604', 0, 1, 1.35),
@@ -275,24 +303,32 @@ export function Door({ project, index, parts }: { project: Project; index: numbe
     parts.halo.uniforms.uCover.value = d * 0.55
     parts.halo.uniforms.uColor.value.set(d > 0.5 ? '#ffb068' : '#ff4a14')
 
+    // Aluminium: cool enough to stay neutral in the warm evening light. The screen shines on the keys.
+    const { shell, keyboard } = parts.shared
+    shell.color.setRGB(mix(0.26, 1, d), mix(0.6, 1, d), mix(1.5, 1, d))
+    shell.emissive.setRGB(0.045 * (1 - d), 0.05 * (1 - d), 0.066 * (1 - d))
+    shell.metalness = mix(0.4, 0.3, d)
+    shell.envMapIntensity = mix(1.1, 0.8, d)
+    keyboard.emissiveIntensity = mix(0.3, 0.04, d)
+
     const g = gear.current
-    const s = mix(0.3, 0.72, out)
+    const s = mix(0.3, world.portrait ? 0.78 : 0.8, out)
     g.visible = out > 0.002
     g.scale.setScalar(s)
     // It comes out of the door in the air and settles on the floor.
-    g.position.set(-side * 0.52 * out, mix(-0.75, FLOOR + 0.045, out), mix(-0.4, 1.35, out))
-    g.rotation.set(0, side * mix(0.9, 0.16, out) + world.pointer.x * 0.06, 0)
-    lid.current.rotation.x = mix(1.45, -0.2, step(r, 0.29, 0.48))
+    g.position.set(-side * (world.portrait ? 0.4 : 0.3) * out, mix(-0.75, FLOOR + 0.045, out), mix(-0.4, 2.05, out))
+    g.rotation.set(0, side * mix(0.9, 0.07, out) + world.pointer.x * 0.06, 0)
+    lid.current.rotation.x = mix(1.45, -0.14, step(r, 0.29, 0.48))
     const p = phone.current
     const late = step(r, 0.3, 0.52)
     p.visible = late > 0.002
     p.scale.setScalar(mix(0.3, 0.76, late))
-    p.position.set(side * mix(0, 1.42, late), mix(-0.4, FLOOR + 0.82, late), mix(0, 1.95, late))
+    p.position.set(side * mix(0, world.portrait ? 1.3 : 1.56, late), mix(-0.4, FLOOR + 0.82, late), mix(0, 2.75, late))
     shadeA.current?.position.set(g.position.x, FLOOR + 0.03, g.position.z)
     shadeB.current?.position.set(p.position.x, FLOOR + 0.04, p.position.z - 0.02)
     parts.shadeA.uniforms.uPower.value = out * mix(1.6, 1.15, d)
     parts.shadeB.uniforms.uPower.value = late * mix(1.6, 1.1, d)
-    p.rotation.set(-0.16 * late, -side * mix(1.4, 0.24, late) + world.pointer.x * 0.08, 0)
+    p.rotation.set(-0.16 * late, -side * mix(1.4, 0.2, late) + world.pointer.x * 0.08, 0)
   })
 
   const { shared } = parts
@@ -313,11 +349,14 @@ export function Door({ project, index, parts }: { project: Project; index: numbe
       {/* Everything leans a little towards the viewer, so the floor can be seen. */}
       <group rotation={[0.13, 0, 0]}>
       <Glow material={parts.halo} size={[9.5, 8.5]} position={[0, 0, -1]} renderOrder={1} />
+      <mesh material={parts.wall} position={[0, 0, -0.27]} renderOrder={1}>
+        <planeGeometry args={[7, 6.4]} />
+      </mesh>
       <mesh material={parts.room} position={[0, FLOOR + H / 2 + 0.065, -0.24]}>
         <planeGeometry args={[W + 0.26, H + 0.13]} />
       </mesh>
       <mesh material={parts.spill} position={[0, FLOOR + 0.02, 0.2]} geometry={shared.floor} renderOrder={2} />
-      <Glow ref={shadeA} material={parts.shadeA} size={[4.1, 3]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={3} />
+      <Glow ref={shadeA} material={parts.shadeA} size={[5.2, 3.7]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={3} />
       <Glow ref={shadeB} material={parts.shadeB} size={[1.5, 1.1]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={3} />
       <mesh geometry={parts.door.frame} material={solid} />
       <mesh geometry={parts.door.frameMetal} material={brass} />
@@ -349,6 +388,7 @@ export function Door({ project, index, parts }: { project: Project; index: numbe
 }
 
 async function makeShared() {
+  const board = keys()
   const floor = new PlaneGeometry(9, 4.6)
   floor.rotateX(-Math.PI / 2)
   floor.translate(0, 0, 1.9)
@@ -357,9 +397,9 @@ async function makeShared() {
     machine: await machines(),
     solid: weather(new MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0, side: DoubleSide }), 'wood'),
     brass: new MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 1 }),
-    shell: new MeshStandardMaterial({ vertexColors: true, roughness: 0.46, metalness: 0.15, envMapIntensity: 0.6 }),
+    shell: new MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.3, envMapIntensity: 0.8 }),
     dark: new MeshStandardMaterial({ color: '#0c0708', roughness: 0.25, metalness: 0.2 }),
     glass: new MeshStandardMaterial({ color: '#ffd9b0', roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.22, depthWrite: false, side: DoubleSide }),
-    keyboard: new MeshStandardMaterial({ map: keys(), roughness: 0.7, metalness: 0.1 }),
+    keyboard: new MeshStandardMaterial({ map: board, emissiveMap: board, emissive: '#a9bcff', emissiveIntensity: 0, roughness: 0.7, metalness: 0.1 }),
   }
 }
