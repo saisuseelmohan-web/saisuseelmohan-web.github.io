@@ -606,6 +606,10 @@ html[data-mode='3d'] .street__text {
   html[data-mode='3d'] .street__text {
     padding-block: clamp(92px, 13svh, 128px) 0;
   }
+  /* Two lines, so the heading stands in the sky beside the roofs */
+  html[data-mode='3d'] .street__text h2 {
+    max-width: 6.6em;
+  }
 }
 html[data-mode='3d'] .street__stops {
   position: absolute;
@@ -697,6 +701,15 @@ html[data-mode='3d'] .street__text {
 }
 .project__text > p {
   color: var(--text-2);
+}
+.project__text .link {
+  padding: 0 22px;
+  border: 2px solid var(--ember);
+  border-radius: 14px;
+  text-decoration: none;
+}
+.project__text .link:hover {
+  background: var(--raised);
 }
 .points {
   display: grid;
@@ -872,7 +885,7 @@ html[data-mode='3d'] .street__text {
 
 /* ---------- About ---------- */
 .about {
-  padding-top: clamp(100px, 13vw, 210px);
+  padding-top: clamp(76px, 8vw, 128px);
 }
 .about__row {
   display: grid;
@@ -904,7 +917,7 @@ html[data-mode='3d'] .street__text {
 
 /* ---------- Contact ---------- */
 .contact {
-  padding-block: clamp(90px, 12vw, 190px) clamp(48px, 6vw, 96px);
+  padding-block: clamp(64px, 7vw, 112px) clamp(48px, 6vw, 96px);
 }
 .contact__grid {
   display: grid;
@@ -923,6 +936,12 @@ html[data-mode='3d'] .street__text {
   display: grid;
   justify-items: start;
   gap: 22px;
+}
+@media (max-width: 767px) {
+  .contact__text .cta {
+    width: 100%;
+    max-width: 420px;
+  }
 }
 .contact__links {
   display: grid;

@@ -7,6 +7,7 @@ import {
   CylinderGeometry,
   Euler,
   ExtrudeGeometry,
+  Material,
   Matrix4,
   Quaternion,
   Shape,
@@ -15,6 +16,7 @@ import {
   type ColorRepresentation,
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { HASH } from './glsl'
 import { breathe } from './pace'
 
 interface Turn {
@@ -92,6 +94,29 @@ export function roundedRect(w: number, h: number, r: number) {
   s.lineTo(x, y + r)
   s.absarc(x + r, y + r, r, Math.PI, Math.PI * 1.5, false)
   return s
+}
+
+/** Adds fine wear to a plain painted material: wood grain that runs upwards, or mottled plaster with dust near the ground. */
+export function weather<T extends Material>(material: T, kind: 'wood' | 'plaster') {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMade;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMade = position;')
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMade; ${HASH}`).replace(
+      '#include <color_fragment>',
+      kind === 'wood'
+        ? `#include <color_fragment>
+        float ring = fbm2(vec2(vMade.x * 9. + vMade.z * 5., vMade.y * .8));
+        float line = fbm2(vec2(vMade.x * 46., vMade.y * 2.2 + vMade.z * 20.));
+        diffuseColor.rgb *= .72 + .34 * ring + .26 * line;`
+        : `#include <color_fragment>
+        vec2 face = vec2(vMade.x + vMade.z * .7, vMade.y);
+        float patch1 = fbm2(face * 1.6), grit = fbm2(face * vec2(14., 11.)), run = fbm2(vec2(face.x * 7., face.y * .6));
+        diffuseColor.rgb *= .80 + .24 * patch1 + .14 * grit;
+        diffuseColor.rgb *= mix(vec3(.72, .60, .50), vec3(1.), smoothstep(.0, .55 + .5 * run, vMade.y));
+        diffuseColor.rgb *= 1. - .16 * smoothstep(.52, .75, run);`,
+    )
+  }
+  material.customProgramCacheKey = () => `weather-${kind}`
+  return material
 }
 
 /** The site's own headline font, for signs and the visiting card. */

@@ -131,13 +131,14 @@ export function Service({ id, index, parts }: { id: ServiceId; index: number; pa
     if (!spin.current || !world.near(name)) return
     const r = world.reach(name)
     const d = world.day
-    const made = step(r, 0.25, 0.37)
+    // The object grows whole out of the ember, like glowing metal, and is cool before it can be read.
+    const made = step(r, 0.12, 0.24)
     // Hot when the ember lands, then it cools. A little warmth stays at night.
-    const hot = made * (1 - step(r, 0.36, 0.54)) + mix(0.16, 0, d) * made
+    const hot = made * (1 - step(r, 0.19, 0.31)) + mix(0.16, 0, d) * made
     parts.warm = ease(parts.warm, hot, 7, delta)
     parts.heat.uHeat.value = parts.warm
-    parts.heat.uForm.value = made
-    parts.turn = ease(parts.turn, mix(-1.5, -0.3, step(r, 0.25, 0.48)) + world.pointer.x * 0.3, 6, delta)
+    spin.current.scale.setScalar(0.35 + 0.65 * made)
+    parts.turn = ease(parts.turn, mix(-1.5, -0.3, step(r, 0.12, 0.34)) + world.pointer.x * 0.3, 6, delta)
     spin.current.visible = made > 0.001
     spin.current.rotation.set(0.14 - world.pointer.y * 0.16, parts.turn + Math.sin(world.time * 0.6 + index) * 0.08, 0)
     spin.current.position.y = Math.sin(world.time * 0.9 + index * 1.3) * 0.045

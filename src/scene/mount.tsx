@@ -126,7 +126,7 @@ function World({ onFail }: { onFail: () => void }) {
       <Director />
       <Lights />
       <group ref={first}>
-        <Stage name="hero" size={[4.6, 6.4]} tall={[3.5, 6.05]} shift={[0, -0.6]}>
+        <Stage name="hero" size={[4.6, 6.4]} tall={[3.5, 6.5]} shift={[0, -0.6]}>
           <Lamp />
         </Stage>
         <Sparks />

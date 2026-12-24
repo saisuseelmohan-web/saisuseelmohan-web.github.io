@@ -22,7 +22,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { Glow, makeGlow, paintLight } from './glow'
 import { HASH, TO_SCREEN } from './glsl'
-import { Kit, displayFont, paint } from './kit'
+import { Kit, displayFont, paint, weather } from './kit'
 import { breathe } from './pace'
 import { STREET } from './street-plan'
 import { mix, step, world } from './world'
@@ -134,7 +134,10 @@ function roomMaterial(mirror: boolean) {
             vec3 gc = mix(vec3(.75, .1, .05), vec3(1., .72, .2), hash12(floor(g) + 5.)); gc = mix(gc, vec3(.9, .85, .7), step(.7, hash12(floor(g) + 21.)));
             paintC = mix(paintC * .8, gc, goods * .85); paintC *= 1. - shelf * .55;
           } else if (kind > .5 && kind < 1.5) { // reception: picture and a high desk
-            paintC = mix(paintC, vec3(.65, .16, .1), box(wall, vec2(.62, .52), vec2(.82, .84)));
+            paintC = mix(paintC, vec3(.3, .14, .08), box(wall, vec2(.60, .48), vec2(.84, .88)));
+            paintC = mix(paintC, vec3(1.1, 1., .85), box(wall, vec2(.62, .51), vec2(.82, .85)));
+            float row = floor((wall.y - .53) / .06), wide = .012 + .012 * row;
+            paintC = mix(paintC, vec3(.5, .05, .06), box(wall, vec2(.72 - wide, .53), vec2(.72 + wide, .83)) * step(.45, fract((wall.y - .53) / .06)));
             paintC = mix(paintC, vec3(.42, .2, .1), box(wall, vec2(.1, .0), vec2(.52, .4)));
             paintC = mix(paintC, vec3(1., .92, .75), box(wall, vec2(.1, .36), vec2(.52, .42)));
           } else if (kind > 2.5) { // corridor with a lit far door
@@ -155,8 +158,8 @@ function roomMaterial(mirror: boolean) {
         vec3 dayGlass = mix(vec3(.42, .5, .53), vec3(.8, .86, .84), smoothstep(.1, .95, vUv.y + (vUv.x - .5) * .35));
         vec3 glass = mix(duskGlass, dayGlass, uDay);
         float sky = mix(.06 + edge * .3, .42 + edge * .4, uDay);
-        vec3 on = mix(room * 1.28, room * 1.02, uDay);
-        vec3 c = mix(mix(glass, on, lit), glass, sky * mix(1., .75, lit));
+        vec3 on = mix(room * 1.28, room * 1.4, uDay);
+        vec3 c = mix(mix(glass, on, lit), glass, sky * mix(1., mix(.75, .22, uDay), lit));
         gl_FragColor = vec4(c, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>`
@@ -354,7 +357,7 @@ export const DOORS: [number, number, number][] = [[C + 0.3, 0.95, 1.05], [S, 1.0
 
 /** Everything the street needs, made in small slices. */
 export async function buildStreet() {
-  const body = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })
+  const body = weather(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), 'plaster')
   const far = new MeshLambertMaterial({ vertexColors: true, fog: false })
   const rooms = roomMaterial(false)
   const wet = roomMaterial(true)

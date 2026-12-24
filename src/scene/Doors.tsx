@@ -21,7 +21,7 @@ import { laptops, phones } from '../data/pictures'
 import type { Project } from '../data/site'
 import { Glow, makeGlow, paintLight } from './glow'
 import { HASH, TO_SCREEN } from './glsl'
-import { Kit, paint, roundedRect } from './kit'
+import { Kit, paint, roundedRect, weather } from './kit'
 import { breathe, picture } from './pace'
 import { Stage } from './Stage'
 import { mix, step, world } from './world'
@@ -140,16 +140,18 @@ const LID = { w: 3.62, h: 2.36 }
 
 async function machines() {
   const base = new Kit()
-  base.slab(roundedRect(LID.w, 2.36, 0.13), 0.075, 0, 0, 0, '#c9bdb4', { rx: -Math.PI / 2 }, 0.018)
-  base.slab(roundedRect(1.15, 0.7, 0.05), 0.004, 0, 0.096, 0.72, '#b5a89f', { rx: -Math.PI / 2 })
-  base.box(0.6, 0.02, 0.05, 0, 0.09, 1.185, '#8d817a')
+  base.slab(roundedRect(LID.w, 2.36, 0.13), 0.075, 0, 0, 0, '#8d95a6', { rx: -Math.PI / 2 }, 0.018)
+  base.slab(roundedRect(1.15, 0.7, 0.05), 0.004, 0, 0.096, 0.72, '#7b8292', { rx: -Math.PI / 2 })
+  base.box(0.6, 0.02, 0.05, 0, 0.09, 1.185, '#5a6070')
   const lid = new Kit()
-  lid.slab(roundedRect(LID.w, LID.h, 0.12), 0.05, 0, LID.h / 2, -0.055, '#c9bdb4', undefined, 0.014)
+  lid.slab(roundedRect(LID.w, LID.h, 0.12), 0.05, 0, LID.h / 2, -0.055, '#8d95a6', undefined, 0.014)
   const bezel = new ShapeGeometry(roundedRect(LID.w - 0.03, LID.h - 0.03, 0.11), 10)
   bezel.translate(0, LID.h / 2, 0.0125)
   const phone = new Kit()
-  phone.slab(roundedRect(0.98, 2.04, 0.15), 0.07, 0, 0, -0.05, '#c9bdb4', undefined, 0.02)
-  phone.box(0.012, 0.2, 0.04, 0.515, 0.35, -0.01, '#a89b92')
+  phone.slab(roundedRect(0.98, 2.04, 0.15), 0.07, 0, 0, -0.05, '#8d95a6', undefined, 0.02)
+  phone.box(0.012, 0.2, 0.04, 0.515, 0.35, -0.01, '#6a7080')
+  // A small stand holds the phone up: a lip in front and a leg behind.
+  phone.box(0.62, 0.06, 0.24, 0, -1.03, 0.03, '#5a6070').box(0.36, 1.25, 0.03, 0, -0.5, -0.33, '#5a6070', { rx: 0.42 })
   const face = new ShapeGeometry(roundedRect(0.99, 2.05, 0.15), 12)
   face.translate(0, 0, 0.0425)
   return { base: await base.build(), lid: await lid.build(), bezel, phone: await phone.build(), face }
@@ -157,7 +159,7 @@ async function machines() {
 
 const keys = () =>
   paint(512, 200, (c, w, h) => {
-    c.fillStyle = '#b5a89f'
+    c.fillStyle = '#7b8292'
     c.fillRect(0, 0, w, h)
     c.fillStyle = '#2b2122'
     const rows = 5
@@ -202,7 +204,7 @@ const spillShader = {
       float a = smoothstep(wide * 1.25 + .05, wide * .5, abs(vP.x)) * exp(-d * .62) * uOpen * smoothstep(-.3, .0, vP.z);
       a *= .75 + .25 * vnoise(vP.xz * vec2(3., 6.));
       vec3 c = mix(vec3(1., .42, .11), vec3(1., .62, .28), uDay);
-      a *= mix(.75, .62, uDay);
+      a *= mix(.75, .62, uDay) * smoothstep(4.0, 1.6, d) * smoothstep(4.4, 3., abs(vP.x));
       float shade = uDay * .28 * exp(-pow(length(vP.xz * vec2(.42, 1.)), 2.));
       gl_FragColor = vec4(toScreen(c) * a, a * uDay * .85 + shade * (1. - a));
     }`,
@@ -257,11 +259,13 @@ export function Door({ project, index, parts }: { project: Project; index: numbe
     const d = world.day
     const open = step(r, 0.13, 0.32)
     const out = step(r, 0.25, 0.47)
-    const sway = Math.sin(world.time * 0.7 + index) * 0.02
     if (index === 2) {
       left.current.position.x = -W / 2 - open * (W / 2 - 0.12)
       right.current.position.x = W / 2 + open * (W / 2 - 0.12)
     } else {
+      // The leaves move a little outwards on their hinges, so they never cut into the frame.
+      left.current.position.x = -W / 2 - open * 0.1
+      right.current.position.x = W / 2 + open * 0.1
       left.current.rotation.y = -open * 2.8
       right.current.rotation.y = open * 2.8
     }
@@ -272,22 +276,23 @@ export function Door({ project, index, parts }: { project: Project; index: numbe
     parts.halo.uniforms.uColor.value.set(d > 0.5 ? '#ffb068' : '#ff4a14')
 
     const g = gear.current
-    const s = mix(0.3, 0.9, out)
+    const s = mix(0.3, 0.72, out)
     g.visible = out > 0.002
     g.scale.setScalar(s)
-    g.position.set(-side * 0.3 * out, mix(-0.75, -1.78, out) + Math.sin(world.time * 0.9 + index) * 0.03, mix(-0.4, 1.65, out))
-    g.rotation.set(0.1 - world.pointer.y * 0.04, side * mix(0.9, 0.2, out) + world.pointer.x * 0.09 + sway, 0)
+    // It comes out of the door in the air and settles on the floor.
+    g.position.set(-side * 0.52 * out, mix(-0.75, FLOOR + 0.045, out), mix(-0.4, 1.35, out))
+    g.rotation.set(0, side * mix(0.9, 0.16, out) + world.pointer.x * 0.06, 0)
     lid.current.rotation.x = mix(1.45, -0.2, step(r, 0.29, 0.48))
     const p = phone.current
     const late = step(r, 0.3, 0.52)
     p.visible = late > 0.002
-    p.scale.setScalar(mix(0.3, 0.93, late))
-    p.position.set(side * mix(0, 1.66, late), mix(-0.4, -0.86, late) + Math.sin(world.time * 1.1 + index + 2) * 0.045, mix(0, 2.3, late))
-    shadeA.current?.position.set(g.position.x, FLOOR + 0.03, g.position.z + 0.1)
-    shadeB.current?.position.set(p.position.x, FLOOR + 0.04, p.position.z)
-    parts.shadeA.uniforms.uPower.value = out * mix(1.25, 0.62, d)
-    parts.shadeB.uniforms.uPower.value = late * mix(1.1, 0.55, d)
-    p.rotation.set(0.02 - world.pointer.y * 0.06, -side * mix(1.4, 0.24, late) + world.pointer.x * 0.12 - sway, side * -0.03)
+    p.scale.setScalar(mix(0.3, 0.76, late))
+    p.position.set(side * mix(0, 1.42, late), mix(-0.4, FLOOR + 0.82, late), mix(0, 1.95, late))
+    shadeA.current?.position.set(g.position.x, FLOOR + 0.03, g.position.z)
+    shadeB.current?.position.set(p.position.x, FLOOR + 0.04, p.position.z - 0.02)
+    parts.shadeA.uniforms.uPower.value = out * mix(1.6, 1.15, d)
+    parts.shadeB.uniforms.uPower.value = late * mix(1.6, 1.1, d)
+    p.rotation.set(-0.16 * late, -side * mix(1.4, 0.24, late) + world.pointer.x * 0.08, 0)
   })
 
   const { shared } = parts
@@ -305,13 +310,15 @@ export function Door({ project, index, parts }: { project: Project; index: numbe
   )
   return (
     <Stage name={project.id} size={[6.4, 5.5]} tall={[4.9, 5.5]}>
+      {/* Everything leans a little towards the viewer, so the floor can be seen. */}
+      <group rotation={[0.13, 0, 0]}>
       <Glow material={parts.halo} size={[9.5, 8.5]} position={[0, 0, -1]} renderOrder={1} />
       <mesh material={parts.room} position={[0, FLOOR + H / 2 + 0.065, -0.24]}>
         <planeGeometry args={[W + 0.26, H + 0.13]} />
       </mesh>
       <mesh material={parts.spill} position={[0, FLOOR + 0.02, 0.2]} geometry={shared.floor} renderOrder={2} />
-      <Glow ref={shadeA} material={parts.shadeA} size={[4.5, 3]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={3} />
-      <Glow ref={shadeB} material={parts.shadeB} size={[1.6, 0.9]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={3} />
+      <Glow ref={shadeA} material={parts.shadeA} size={[4.1, 3]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={3} />
+      <Glow ref={shadeB} material={parts.shadeB} size={[1.5, 1.1]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={3} />
       <mesh geometry={parts.door.frame} material={solid} />
       <mesh geometry={parts.door.frameMetal} material={brass} />
       <group ref={left} position={[-W / 2, FLOOR, index === 2 ? -0.1 : 0]}>
@@ -336,6 +343,7 @@ export function Door({ project, index, parts }: { project: Project; index: numbe
         <mesh geometry={machine.face} material={dark} />
         <mesh geometry={parts.tallShape} material={parts.tall} position={[0, 0, 0.048]} />
       </group>
+      </group>
     </Stage>
   )
 }
@@ -347,9 +355,9 @@ async function makeShared() {
   return {
     floor,
     machine: await machines(),
-    solid: new MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0, side: DoubleSide }),
+    solid: weather(new MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0, side: DoubleSide }), 'wood'),
     brass: new MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 1 }),
-    shell: new MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.85 }),
+    shell: new MeshStandardMaterial({ vertexColors: true, roughness: 0.46, metalness: 0.15, envMapIntensity: 0.6 }),
     dark: new MeshStandardMaterial({ color: '#0c0708', roughness: 0.25, metalness: 0.2 }),
     glass: new MeshStandardMaterial({ color: '#ffd9b0', roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.22, depthWrite: false, side: DoubleSide }),
     keyboard: new MeshStandardMaterial({ map: keys(), roughness: 0.7, metalness: 0.1 }),

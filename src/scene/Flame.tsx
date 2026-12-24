@@ -219,10 +219,11 @@ export function Flame() {
     }
     const u = parts.marcher.uniforms
     u.uTime.value = world.time
-    u.uDay.value = world.day
+    // The niche behind it is dark enough for real fire, so by day only a little paint is needed.
+    u.uDay.value = world.day * 0.12
     u.uFlare.value = world.flare
     u.uBend.value.copy(world.wind)
-    parts.shower.uniforms.uDay.value = world.day
+    parts.shower.uniforms.uDay.value = world.day * 0.12
     const before = gl.getRenderTarget()
     gl.setRenderTarget(parts.target)
     gl.render(parts.scene, parts.camera)

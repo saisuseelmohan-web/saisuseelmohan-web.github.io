@@ -108,7 +108,7 @@ class World {
       this.street.travel = Math.max(1, street.offsetHeight - innerHeight)
     }
     this.findWords()
-    document.querySelectorAll<HTMLElement>('[data-stage], #about').forEach((el) => {
+    document.querySelectorAll<HTMLElement>('[data-stage], #about, #portrait').forEach((el) => {
       const r = el.getBoundingClientRect()
       const name = el.dataset.stage ?? el.id
       let top = r.top + scrollY

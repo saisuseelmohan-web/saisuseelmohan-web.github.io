@@ -42,10 +42,23 @@ function planRoute(): Key[] {
     const side = i % 2 ? -1 : 1
     const scale = Math.min(b.w / 6.4, b.h / 5.4)
     add(scrollAt(name, 0.02), v(b.x + side * b.w * 0.3, b.y + b.h * 0.7, 0.6))
-    add(scrollAt(name, 0.24), v(b.x, b.y - 0.1 * scale, 0.75 * scale))
-    add(scrollAt(name, 0.34), v(b.x, b.y - 0.1 * scale, 0.7 * scale))
-    add(scrollAt(name, 0.52), v(b.x + side * 1.4 * scale, b.y + 2.4 * scale, 0.9 * scale))
-    add(scrollAt(name, 0.78), v(b.x + side * 2.3 * scale, b.y + 1.0 * scale, 1.2 * scale))
+    const at = (reach: number, x: number, y: number, z: number) => add(scrollAt(name, reach), v(b.x + x * scale, b.y + y * scale, z * scale))
+    // It touches the gap between the two leaves, the door opens, then each door sends it off on its own way.
+    at(0.13, 0, -0.1, 0.5)
+    at(0.26, 0, 0.3, 0.3)
+    if (i === 0) {
+      at(0.4, 0, 2.5, 0.8)
+      at(0.54, side * 1.9, 1.7, 0.9)
+      at(0.78, side * 2.5, 0.2, 1.2)
+    } else if (i === 1) {
+      at(0.4, side * -1.9, 1.1, 0.9)
+      at(0.54, side * -2.1, -0.6, 1.4)
+      at(0.78, side * 0.4, -2.3, 2.6)
+    } else {
+      at(0.4, side * 1.7, 0.6, 1.2)
+      at(0.54, side * 1.9, -0.5, 1.9)
+      at(0.78, side * 2.4, -1.6, 2)
+    }
   })
   const first = boxes[`service-${services[0].id}`]
   const final = boxes[`service-${services[5].id}`]
@@ -55,6 +68,12 @@ function planRoute(): Key[] {
     add(scrollAt(`service-${services[0].id}`, 0.3), v(x, first.y + first.h * 0.15, 0.7))
     add(scrollAt(`service-${services[5].id}`, 0.4), v(x, final.y, 0.7))
     add(scrollAt(`service-${services[5].id}`, 0.95), v(x, final.y - final.h, 0.6))
+  }
+  const p = boxes.portrait
+  if (p) {
+    // Once around the arch of the photo.
+    const arc: [number, number, number][] = [[0.14, -0.72, -0.5], [0.24, -0.72, 0.2], [0.33, 0, 0.72], [0.42, 0.72, 0.2], [0.52, 0.72, -0.5]]
+    arc.forEach(([reach, x, y]) => add(scrollAt('portrait', reach), v(p.x + x * p.w, p.y + y * p.h, 0.05)))
   }
   if (boxes.card) {
     const c = boxes.card
@@ -175,9 +194,9 @@ export function Sparks() {
     // Power: asleep inside the flame, awake on the way, resting beside the photo, gone into the card.
     const H = world.height
     const leave = step(y, H * 0.05, H * 0.16)
-    const rest = 1 - step(world.reach('about'), 0.3, 0.5) * (1 - step(world.reach('card'), 0.02, 0.14))
+    const rest = 1 - step(world.reach('about'), 0.4, 0.49) * (1 - step(world.reach('card'), 0.02, 0.14))
     const intoCard = step(world.reach('card'), 0.3, 0.42)
-    const split = step(world.reach(`service-${services[world.portrait ? 4 : 1].id}`), 0.3, 0.44)
+    const split = step(world.reach(`service-${services[world.portrait ? 4 : 1].id}`), 0.14, 0.26)
     const joined = step(world.reach(`service-${services[5].id}`), 0.86, 0.99)
     const lead = leave * rest * (1 - intoCard) * (1 - split * (1 - joined))
 
@@ -200,13 +219,13 @@ export function Sparks() {
         const name = `service-${services[c - 1].id}`
         const box = world.boxes[name]
         const here = world.reach(name)
-        const go = step(here, 0.2, 0.34)
+        const go = step(here, 0.06, 0.17)
         const back = step(here, 0.86, 0.99)
         const turn = world.time * 2.1 + (c * Math.PI) / 3
         const near = 0.16 + 0.05 * Math.sin(world.time * 1.3 + c)
         t1.copy(goal).add(t2.set(Math.cos(turn) * near, Math.sin(turn * 1.2) * near, Math.sin(turn) * near))
         if (box) t1.lerp(t3.set(box.x, box.y, 0.35), go * (1 - back))
-        const swarm = step(world.reach(`service-${services[0].id}`), 0.02, 0.16)
+        const swarm = step(world.reach(`service-${services[0].id}`), 0, 0.06)
         const arrived = go * (1 - back) * step(0.4 - at.distanceTo(t3), 0, 0.3)
         power = swarm * (1 - arrived) * (1 - intoCard) * (memory.fuse > 0.5 ? 0.35 : 0.8) * leave * rest
       }

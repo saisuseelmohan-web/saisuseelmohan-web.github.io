@@ -4,6 +4,7 @@ import { BufferAttribute, BufferGeometry, Color, Group, LatheGeometry, MeshStand
 import { Flame } from './Flame'
 import { Glow, paintLight, useGlow } from './glow'
 import { TO_SCREEN } from './glsl'
+import { Niche } from './Niche'
 import { mix, world } from './world'
 
 /** Half outline of a turned brass lamp: bowl, rim, beads, stem and foot. */
@@ -68,8 +69,8 @@ function Embers({ count }: { count: number }) {
           float r = length(gl_PointCoord * 2. - 1.);
           float a = smoothstep(1., .1, r) * smoothstep(0., .08, vLife) * smoothstep(1., .45, vLife);
           vec3 night = mix(vec3(1., .62, .2), vec3(.8, .06, .02), smoothstep(.05, .8, vLife)) * 1.2;
-          vec3 noon = mix(vec3(1., .2, .005), vec3(.62, .008, .02), vKind);
-          gl_FragColor = vec4(toScreen(mix(night, noon, uDay)) * a, a * mix(.25, .95, uDay));
+          vec3 noon = mix(vec3(1., .72, .28), mix(vec3(1., .2, .005), vec3(.62, .008, .02), vKind), smoothstep(.3, .5, vLife));
+          gl_FragColor = vec4(toScreen(mix(night, noon, uDay)) * a, a * mix(.25, mix(.3, .95, smoothstep(.3, .5, vLife)), uDay));
         }`,
     })
     return [g, m]
@@ -98,8 +99,6 @@ export function Lamp() {
   const body = useMemo(() => new LatheGeometry(smoothOutline(), world.full ? 96 : 56), [])
   const halo = useGlow('#ff4d12', 0.4, 0, 2.6)
   const heart = useGlow('#ffb055', 0.5, 0, 3)
-  const pool = useGlow('#ff7a22', 0.4, 0, 1.8)
-  const shade = useGlow('#5a1408', 0, 1, 1.6)
   const spot = useMemo(() => new Vector3(), [])
 
   useFrame(() => {
@@ -109,16 +108,13 @@ export function Lamp() {
     const flicker = 0.88 + 0.08 * Math.sin(t * 9.1) * Math.sin(t * 5.3) + 0.06 * Math.sin(t * 2.7) + world.flare * 0.5
     brass.color.lerpColors(night.brass, noon.brass, d)
     brass.envMapIntensity = mix(0.85, 1.05, d)
-    oil.emissiveIntensity = mix(1.1, 0.35, d) * flicker
+    oil.emissiveIntensity = mix(1.1, 0.9, d) * flicker
     oil.envMapIntensity = mix(1, 0.3, d)
-    halo.uniforms.uPower.value = mix(0.42, 0.34, d) * flicker
+    halo.uniforms.uPower.value = mix(0.3, 0.2, d) * flicker
     halo.uniforms.uCover.value = d
     halo.uniforms.uColor.value.set(d > 0.5 ? '#ffc58f' : '#ff4312')
-    heart.uniforms.uPower.value = mix(0.5, 0, d) * flicker
-    heart.uniforms.uCover.value = d * 0.5
-    pool.uniforms.uPower.value = mix(0.5, 0, d) * flicker
-    shade.uniforms.uPower.value = d * 0.42
-    world.key.power = mix(9, 2.4, d) * flicker
+    heart.uniforms.uPower.value = mix(0.5, 0.3, d) * flicker
+    world.key.power = mix(9, 6, d) * flicker
     root.current.getWorldPosition(spot)
     const s = root.current.parent.scale.x
     world.flame.set(spot.x + world.wind.x * 0.5 * s, spot.y + 1.2 * s, 0.3)
@@ -127,15 +123,18 @@ export function Lamp() {
   return (
     <group ref={root}>
       <Glow material={halo} size={[13, 12]} position={[0, 1.4, -1.6]} renderOrder={1} />
-      <Glow material={shade} size={[3.2, 0.5]} position={[0.25, -2.1, -1.2]} renderOrder={2} />
-      <Glow material={pool} size={[4.8, 0.8]} position={[0, -2.1, -1.2]} renderOrder={2} />
-      <mesh geometry={body} material={brass} rotation={[0.1, 0, 0]} />
-      <mesh position={[0, -0.045, 0]} rotation={[-Math.PI / 2 + 0.1, 0, 0]} material={oil}>
+      <Niche />
+      <mesh geometry={body} material={brass} rotation={[0.06, 0, 0]} />
+      <mesh position={[0, -0.045, 0]} rotation={[-Math.PI / 2 + 0.06, 0, 0]} material={oil}>
         <circleGeometry args={[0.86, 48]} />
       </mesh>
       <mesh position={[0, 0.03, 0]}>
-        <cylinderGeometry args={[0.055, 0.075, 0.22, 12]} />
-        <meshBasicMaterial color="#2b0d05" />
+        <cylinderGeometry args={[0.03, 0.075, 0.2, 14]} />
+        <meshBasicMaterial color="#c98a4e" />
+      </mesh>
+      <mesh position={[0.008, 0.15, 0]} rotation={[0, 0, -0.16]}>
+        <cylinderGeometry args={[0.012, 0.031, 0.09, 12]} />
+        <meshBasicMaterial color="#3a1206" />
       </mesh>
       <Glow material={heart} size={[4.4, 3.6]} position={[0, 0.7, 0.35]} renderOrder={5} />
       <Flame />
