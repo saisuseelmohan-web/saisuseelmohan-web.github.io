@@ -600,7 +600,7 @@ html[data-mode='3d'] .street__stage .still {
 html[data-mode='3d'] .street__text {
   position: absolute;
   inset: 0;
-  padding-block: 92px 0;
+  padding-block: clamp(92px, 13svh, 128px) 0;
 }
 html[data-mode='3d'] .street__stops {
   position: absolute;
