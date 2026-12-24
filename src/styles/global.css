@@ -336,8 +336,6 @@ html[data-scene='on'] [data-ready] .still {
   position: relative;
   width: 22px;
   height: 22px;
-  position: relative;
-  z-index: 2;
   justify-self: center;
   transition: color 0.2s;
 }
@@ -961,6 +959,8 @@ html[data-mode='3d'] .street__text {
   list-style: none;
 }
 .turn {
+  position: relative;
+  z-index: 2;
   justify-self: center;
   margin-top: 18px;
   margin-bottom: 26px;
