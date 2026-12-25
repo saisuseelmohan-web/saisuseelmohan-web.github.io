@@ -4,7 +4,7 @@ Everything on this website may be used for commercial work. This list says what 
 
 ## Made for this website
 
-- All 3D objects: the lamp, flame, street, doors, laptop, phone, icons and visiting card. They are built in code from simple shapes. No downloaded 3D models are used.
+- All 3D objects: the Earth, paper plane, street, clinic rooms, laptop, phone, moving service scenes and visiting card. They are built in code from simple shapes. No downloaded 3D models are used.
 - All pictures in `src/assets/stills`, the share image and the site icon. They were taken from the same 3D scene or drawn for this site.
 - The photo of Sai Suseel Mohan, used by its owner.
 - The pictures of the three clinic websites. They show public pages of websites designed and built by Sai Suseel Mohan. The clinics own their names, logos and photos.
@@ -13,8 +13,7 @@ Everything on this website may be used for commercial work. This list says what 
 
 | Font | Licence | Changes |
 | --- | --- | --- |
-| Anek Telugu | SIL Open Font License 1.1, see `licenses/Anek-Telugu-OFL.txt` | Only the letters this site needs |
-| Atkinson Hyperlegible Next | SIL Open Font License 1.1, see `licenses/Atkinson-Hyperlegible-Next-OFL.txt` | Only the letters this site needs |
+| Anek Latin, by Ek Type | SIL Open Font License 1.1, see `licenses/Anek-Latin-OFL.txt` | Only the letters this site needs, in two weights |
 
 ## Code libraries
 
@@ -27,6 +26,10 @@ Everything on this website may be used for commercial work. This list says what 
 | Lenis | MIT |
 | Tailwind CSS | MIT |
 | GSAP with ScrollTrigger and SplitText | Standard "no charge" licence, https://gsap.com/standard-license |
+
+## Map
+
+- The land shape on the Earth comes from Natural Earth (public domain, https://www.naturalearthdata.com), read through world-atlas and topojson-client (ISC). It is a small picture of land and sea and shows no borders.
 
 ## Small pieces
 

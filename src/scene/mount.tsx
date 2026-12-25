@@ -1,21 +1,19 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Canvas, useThree } from '@react-three/fiber'
-import { PerformanceMonitor } from '@react-three/drei/core/PerformanceMonitor'
 import { NeutralToneMapping, PCFShadowMap, type Group } from 'three'
 import { projects, services } from '../data/site'
 import { currentTheme } from '../scripts/theme'
 import { buildCard, Card } from './Card'
+import { Courier } from './Courier'
 import { Director } from './Director'
 import { buildDoor, Door } from './Doors'
-import { backstage } from './Flame'
+import { buildGlobe, EarthPlace, Globe } from './Globe'
+import { buildHeavens, Heavens } from './Heavens'
 import { buildService, Service } from './Icons'
-import { Lamp } from './Lamp'
 import { Lights } from './Lights'
-import { Sparks } from './Spark'
 import { loop } from './loop'
 import { idle, prepare } from './pace'
-import { Stage } from './Stage'
 import { buildStreet, Street } from './Street'
 import { openSurroundings } from './surroundings'
 import { FOV, DISTANCE, world, type Tier } from './world'
@@ -61,6 +59,7 @@ const chapters: { name: string; build: () => Promise<ReactNode> }[] = [
   { name: 'street', build: async () => <Street parts={await buildStreet()} /> },
   ...projects.map((p, i) => ({ name: p.id, build: async () => <Door project={p} index={i} parts={await buildDoor(p, i)} /> })),
   ...services.map((s, i) => ({ name: `service-${s.id}`, build: async () => <Service id={s.id} index={i} parts={await buildService(s.id)} /> })),
+  { name: 'letterbox', build: async () => <Service id="letterbox" index={6} parts={await buildService('letterbox')} /> },
   { name: 'card', build: async () => <Card parts={await buildCard()} /> },
 ]
 
@@ -70,7 +69,7 @@ function distance(name: string) {
   return r ? Math.max(0, r.top - innerHeight / 2, innerHeight / 2 - r.bottom) : Infinity
 }
 
-function World({ onFail }: { onFail: () => void }) {
+function World({ onFail, onPace }: { onFail: () => void; onPace: (change: number) => void }) {
   const { gl, scene, camera } = useThree()
   const first = useRef<Group>(null)
   const [built, setBuilt] = useState<ReactNode[]>([])
@@ -79,30 +78,54 @@ function World({ onFail }: { onFail: () => void }) {
     let live = true
     let close = () => {}
     const run = async () => {
-      // Reflections first: brass needs something to reflect.
-      const workshop = await openSurroundings(gl, world.full ? 256 : 128)
-      close = workshop.close
-      const side = currentTheme() === 'light' ? 1 : 0
-      world.surroundings[side] = scene.environment = await workshop.make(side === 1)
-      // Then the lamp and its flame. Drawing starts only when nothing has to be waited for.
-      const flame = backstage.current
-      if (flame) await prepare(gl, flame.scene, flame.camera, flame.scene, flame.target)
+      // The Earth comes first and needs no reflections. Drawing starts only when nothing has to be waited for.
+      const show = (name: string, node: ReactNode) =>
+        new Promise<void>((done) => setBuilt((all) => [...all, <Chapter key={name} name={name} onReady={done} onFail={onFail}>{node}</Chapter>]))
       await prepare(gl, first.current!, camera, scene)
+      const globe = await buildGlobe()
+      if (!live) return
+      await show('hero', (
+        <>
+          <Heavens parts={buildHeavens()} />
+          <EarthPlace>
+            <Globe parts={globe} />
+          </EarthPlace>
+        </>
+      ))
       if (!live) return
       world.live = true
-      world.open('hero')
-      loop.open(gl.getContext() as WebGL2RenderingContext)
+      loop.open(gl.getContext() as WebGL2RenderingContext, {
+        onPace,
+        onError: (error) => {
+          console.warn('3D stopped, still pictures are shown instead.', error)
+          onFail()
+        },
+      })
       loop.start()
       requestAnimationFrame(() => requestAnimationFrame(() => live && (document.documentElement.dataset.scene = 'on')))
+
+      // Reflections come next, because the later chapters have metal and glass.
+      const workshop = await openSurroundings(gl, world.full ? 256 : 128)
+      close = workshop.close
+      if (!live) return close()
+      const side = currentTheme() === 'light' ? 1 : 0
+      world.surroundings[side] = scene.environment = await workshop.make(side === 1)
 
       const left = [...chapters]
       while (left.length && live) {
         await idle()
         left.sort((a, b) => distance(a.name) - distance(b.name))
         const { name, build } = left.shift()!
-        const node = await build()
-        if (!live) return
-        await new Promise<void>((done) => setBuilt((all) => [...all, <Chapter key={name} name={name} onReady={done} onFail={onFail}>{node}</Chapter>]))
+        try {
+          const node = await build()
+          if (!live) return
+          await show(name, node)
+        } catch (error) {
+          // One missing chapter keeps its still picture. Only the walk along the street cannot do without 3D.
+          if (!live) return
+          if (name === 'street') throw error
+          console.warn(`3D is off for ${name}, its still picture stays.`, error)
+        }
       }
       // The other theme's reflections, so switching the theme never has to wait.
       if (live) world.surroundings[1 - side] = await workshop.make(side === 0)
@@ -126,10 +149,7 @@ function World({ onFail }: { onFail: () => void }) {
       <Director />
       <Lights />
       <group ref={first}>
-        <Stage name="hero" size={[4.6, 6.4]} tall={[3.5, 5.95]} shift={[0, -0.6]} tallShift={[0, -0.36]}>
-          <Lamp />
-        </Stage>
-        <Sparks />
+        <Courier />
       </group>
       {built}
     </>
@@ -150,9 +170,23 @@ export function mountScene(onFail: () => void) {
     onFail()
     setTimeout(() => root.unmount())
   }
-  const best = Math.min(devicePixelRatio, world.full ? 2 : 1.5)
+  /** Large sharp screens would have to draw too many points, so the total is limited. */
+  const best = () => Math.min(devicePixelRatio, 2, Math.sqrt((world.full ? 2.8e6 : 1.6e6) / (innerWidth * innerHeight)))
   function Shell() {
     const [ratio, setRatio] = useState(best)
+    // Another window size, zoom level or monitor needs another sharpness. A device that was too slow is not pushed up again.
+    useEffect(() => {
+      let wait = 0
+      const change = () => {
+        clearTimeout(wait)
+        wait = window.setTimeout(() => setRatio((r) => (world.slow ? Math.min(best(), r) : best())), 200)
+      }
+      addEventListener('resize', change)
+      return () => {
+        clearTimeout(wait)
+        removeEventListener('resize', change)
+      }
+    }, [])
     return (
       <Safety onFail={fail}>
         <Canvas
@@ -173,11 +207,13 @@ export function mountScene(onFail: () => void) {
             })
           }}
         >
-          <PerformanceMonitor flipflops={3} onDecline={() => {
-              world.slow += 1
-              setRatio((r) => Math.max(0.85, r * 0.8))
-            }} onIncline={() => setRatio((r) => Math.min(best, r * 1.15))} />
-          <World onFail={fail} />
+          <World
+            onFail={fail}
+            onPace={(change) => {
+              if (change < 1) world.slow += 1
+              setRatio((r) => Math.min(best(), Math.max(0.7, r * change)))
+            }}
+          />
         </Canvas>
       </Safety>
     )

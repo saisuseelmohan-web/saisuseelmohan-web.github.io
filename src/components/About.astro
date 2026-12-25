@@ -1,15 +1,31 @@
 ---
 import { Image } from 'astro:assets'
 import photo from '../assets/sai.webp'
-import { about, site } from '../data/site'
+import { about } from '../data/site'
 ---
 
 <section class="about wrap" id="about" data-chapter="about">
   <div class="about__row">
-    <Image id="portrait" class="about__photo" src={photo} alt={site.name} widths={[260, 420, 640]} sizes="(min-width: 768px) 19vw, 208px" loading="lazy" />
-    <div class="section-head">
-      <h2 data-heat>{about.heading}</h2>
-      <p class="lead">{about.text}</p>
+    <figure class="call" id="portrait">
+      <div class="call__bar" aria-hidden="true"><i></i><i></i><i></i></div>
+      <Image class="call__photo" src={photo} alt={about.photoAlt} widths={[320, 520, 760]} sizes="(min-width: 1024px) 36vw, 90vw" loading="lazy" />
+      <figcaption>
+        <strong>{about.photoAlt}</strong>
+        <span class="needs-js">{about.clock}: <b data-india-time>--:--</b></span>
+      </figcaption>
+    </figure>
+    <div class="about__text">
+      <h2 data-rise>{about.heading}</h2>
+      <p class="lead">{about.intro}</p>
+      <p class="about__past">{about.text}</p>
+      <div class="far">
+        <h3>{about.far.heading}</h3>
+        <ul>
+          {about.far.points.map((p) => (
+            <li>{p}</li>
+          ))}
+        </ul>
+      </div>
     </div>
   </div>
 </section>

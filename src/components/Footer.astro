@@ -1,10 +1,11 @@
 ---
-import { site } from '../data/site'
+import { hero, site } from '../data/site'
 ---
 
 <footer class="foot">
   <div class="wrap foot__row">
-    <p>{site.name}, {site.place}</p>
-    <p>Available worldwide, remotely</p>
+    <p>{site.name}</p>
+    <p>{site.place}</p>
+    <p class="foot__note">{hero.globeNote}</p>
   </div>
 </footer>

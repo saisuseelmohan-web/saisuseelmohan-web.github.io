@@ -8,3 +8,7 @@ import { contact, words } from '../data/site'
   <WhatsAppButton mark="bar" />
   <a class="bar__call" href={contact.phoneHref} aria-label={`${words.call}: ${contact.phoneText}`}><Icon name="phone" /></a>
 </aside>
+<script is:inline>
+  // The large button is on the first screen, so this one starts hidden. Without JavaScript it is always there.
+  document.querySelector('[data-bar]').setAttribute('data-hidden', '')
+</script>

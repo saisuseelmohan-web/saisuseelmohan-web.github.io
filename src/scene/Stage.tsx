@@ -21,7 +21,7 @@ export function Stage({ name, size, tall, shift = [0, 0], tallShift = shift, chi
     const g = group.current
     const box = world.boxes[name]
     if (!g || !box) return
-    g.visible = world.ready.has(name) && world.near(name) && world.street.weight < 0.92
+    g.visible = world.ready.has(name) && world.near(name) && !world.above && world.street.weight === 0
     const [w, h] = world.portrait && tall ? tall : size
     const move = world.portrait ? tallShift : shift
     const scale = Math.min(box.w / w, box.h / h)

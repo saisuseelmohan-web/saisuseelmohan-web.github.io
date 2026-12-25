@@ -6,7 +6,7 @@ import { projects, projectsIntro } from '../data/site'
 
 <section class="projects wrap" id="work">
   <div class="section-head">
-    <h2 data-heat>{projectsIntro.heading}</h2>
+    <h2 data-rise>{projectsIntro.heading}</h2>
     <p class="lead">{projectsIntro.text}</p>
   </div>
   <div>
@@ -14,21 +14,26 @@ import { projects, projectsIntro } from '../data/site'
       projects.map((p) => (
         <article class="project" id={p.id} data-chapter={p.id}>
           <div class="stage project__stage" data-stage={p.id}>
-            <Still name={p.id} alt={`${p.laptopAlt} and on a phone`} sizes="(min-width: 1024px) 58vw, 100vw" />
+            <Still name={p.id} alt={p.laptopAlt} sizes="(min-width: 1024px) 58vw, 100vw" />
           </div>
           <div class="project__text">
-            <h3>{p.name}</h3>
-            <p>{p.kind}</p>
+            <div>
+              <h3>{p.name}</h3>
+              <p class="project__kind">{p.kind}</p>
+            </div>
+            <p class="project__story">{p.story}</p>
             <ul class="points">
               {p.points.map((point) => (
                 <li>
-                  <Icon name="spark" />
+                  <Icon name="tick" />
                   {point}
                 </li>
               ))}
             </ul>
             <a class="link" href={p.url} target="_blank" rel="noopener">
-              Open the live website<span class="sr-only"> of {p.name}</span>
+              {p.open}
+              <Icon name="out" />
+              <span class="sr-only">(opens in a new tab)</span>
             </a>
           </div>
         </article>

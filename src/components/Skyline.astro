@@ -1,0 +1,68 @@
+---
+// A strip of small hills, homes, trees and lights between two parts of the page. Drawn while building, so it costs no script.
+interface Props {
+  seed: number
+}
+const { seed } = Astro.props
+let a = seed * 7919
+const roll = () => {
+  a = (a * 16807 + 11) % 2147483647
+  return (a % 10000) / 10000
+}
+const hill = (base: number, high: number, turn: number) => (x: number) => base - Math.sin(x / 210 + turn) * high - Math.sin(x / 83 + turn * 2.7) * high * 0.35
+const far = hill(96, 16, seed)
+const near = hill(128, 11, seed + 2)
+const land = (f: (x: number) => number) => `M0 180 ${Array.from({ length: 65 }, (_, i) => `L${i * 25} ${f(i * 25).toFixed(1)}`).join(' ')} L1600 180Z`
+
+const kinds = ['tree', 'tree', 'palm', 'home', 'home', 'shop', 'tower'] as const
+const things: { x: number; y: number; back: boolean; kind: (typeof kinds)[number]; c: number }[] = []
+for (let x = 14 + roll() * 20; x < 1590; x += 44 + roll() * 50) {
+  const back = roll() < 0.45
+  things.push({ x: +x.toFixed(1), y: +((back ? far : near)(x) + 3).toFixed(1), back, kind: kinds[Math.floor(roll() * kinds.length)], c: Math.floor(roll() * 4) })
+}
+---
+
+<svg class="skyline" viewBox="0 0 1600 180" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  {
+    [true, false].map((back) => (
+      <g>
+        <path class={back ? 'sk-far' : 'sk-near'} d={land(back ? far : near)} />
+        {things
+          .filter((t) => t.back === back)
+          .map((t) => (
+            <g transform={`translate(${t.x} ${t.y}) scale(${back ? 1.25 : 1.75})`}>
+              {t.kind === 'tree' && (
+                <Fragment>
+                  <path class="sk-trunk" d="M-1.500 0h3v-12h-3z" />
+                  <circle class="sk-leaf" cy="-18" r="9" />
+                  <circle class="sk-leaf2" cx="4" cy="-23" r="6" />
+                </Fragment>
+              )}
+              {t.kind === 'palm' && <path class="sk-palm" d="M0 0Q3-16 1-30M1-30q-9-7-15 2M1-30q9-7 15 2M1-30q-5-11-13-9M1-30q5-11 13-9" />}
+              {t.kind === 'home' && (
+                <Fragment>
+                  <path class={`sk-${t.c}`} d="M-12 0h24v-17h-24z" />
+                  <path class="sk-roof" d="M-15-17 0-28 15-17z" />
+                  <path class="sk-win" d="M-8-12h5v6h-5zM3-12h5v6H3z" />
+                </Fragment>
+              )}
+              {t.kind === 'shop' && (
+                <Fragment>
+                  <path class={`sk-${t.c}`} d="M-15 0h30v-22h-30z" />
+                  <path class="sk-roof" d="M-17-17h34v5h-34z" />
+                  <path class="sk-win" d="M-11-9H1v9h-12zM5-9h6v9H5z" />
+                </Fragment>
+              )}
+              {t.kind === 'tower' && (
+                <Fragment>
+                  <path class={`sk-${t.c}`} d="M-11 0h22v-46h-22z" />
+                  <path class="sk-roof" d="M-13-48h26v3h-26z" />
+                  <path class="sk-win" d="M-7-40h4v5h-4zM3-40h4v5H3zM-7-30h4v5h-4zM3-30h4v5H3zM-7-20h4v5h-4zM3-20h4v5H3zM-3-9h6v9h-6z" />
+                </Fragment>
+              )}
+            </g>
+          ))}
+      </g>
+    ))
+  }
+</svg>

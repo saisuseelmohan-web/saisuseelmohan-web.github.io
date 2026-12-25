@@ -1,0 +1,37 @@
+---
+import Still from './Still.astro'
+import { contact, questions } from '../data/site'
+const { more } = questions
+const mail = `mailto:${contact.emailAddress}?subject=${encodeURIComponent('A question for you')}&body=${encodeURIComponent(more.message)}`
+const ask = (message: string) => `${contact.whatsappBase}?text=${encodeURIComponent(message)}`
+---
+
+<section class="questions wrap" id="questions">
+  <div class="questions__side">
+    <h2 data-rise>{questions.heading}</h2>
+    <div class="stage questions__stage" data-stage="letterbox"><Still name="letterbox" sizes="300px" /></div>
+    <div class="letter questions__ask">
+      <h3>{more.heading}</h3>
+      <p>{more.text}</p>
+      <ul>
+        <li><a class="link" href={ask(more.message)} target="_blank" rel="noopener">{more.whatsapp}<span class="sr-only"> (opens in a new tab)</span></a></li>
+        <li><a class="link" href={mail}>{more.email}</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="questions__list">
+    {
+      questions.list.map((item, i) => (
+        <details name="question" open={i === 0}>
+          <summary>{item.q}</summary>
+          <p>{item.a}</p>
+          {item.ask && (
+            <p>
+              <a class="link" href={ask(`Hi Sai. ${item.q} My business: `)} target="_blank" rel="noopener">{item.ask}<span class="sr-only"> on WhatsApp (opens in a new tab)</span></a>
+            </p>
+          )}
+        </details>
+      ))
+    }
+  </div>
+</section>

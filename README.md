@@ -1,6 +1,6 @@
 # Website of Sai Suseel Mohan
 
-A website for clinics, hospitals and local businesses. Live at https://saisuseelmohan-web.github.io
+The portfolio of a freelancer in India who builds websites, AI automation and custom solutions for any business. Live at https://saisuseelmohan-web.github.io
 
 ## Change the words
 
@@ -22,7 +22,7 @@ npm run dev
 
 | Folder | What is inside |
 | --- | --- |
-| `src/data` | Words, links and clinic pictures |
+| `src/data` | Words, links and pictures of the projects |
 | `src/components` | The parts of the page |
 | `src/styles` | Colours, sizes and layout |
 | `src/scripts` | Theme switch and scroll effects |

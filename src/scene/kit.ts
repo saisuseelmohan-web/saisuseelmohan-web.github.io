@@ -120,8 +120,8 @@ export function weather<T extends Material>(material: T, kind: 'wood' | 'plaster
 }
 
 /** The site's own headline font, for signs and the visiting card. */
-export const displayFont = () => getComputedStyle(document.documentElement).getPropertyValue('--font-anek') || 'sans-serif'
-export const bodyFont = () => getComputedStyle(document.documentElement).getPropertyValue('--font-atkinson') || 'sans-serif'
+export const displayFont = () => getComputedStyle(document.documentElement).getPropertyValue('--font-heading') || 'sans-serif'
+export const bodyFont = () => getComputedStyle(document.documentElement).getPropertyValue('--font-text') || 'sans-serif'
 
 export function paint(w: number, h: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void) {
   const canvas = document.createElement('canvas')

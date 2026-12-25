@@ -5,7 +5,7 @@ import { services, servicesIntro } from '../data/site'
 
 <section class="services wrap" id="services" data-chapter="services">
   <div class="section-head">
-    <h2 data-heat>{servicesIntro.heading}</h2>
+    <h2 data-rise>{servicesIntro.heading}</h2>
     <p class="lead">{servicesIntro.text}</p>
   </div>
   <ul class="service-list">
@@ -13,11 +13,17 @@ import { services, servicesIntro } from '../data/site'
       services.map((s) => (
         <li class="service">
           <div class="stage service__stage" data-stage={`service-${s.id}`}>
-            <Still name={`service-${s.id}`} sizes="(min-width: 1024px) 260px, 112px" />
+            <Still name={`service-${s.id}`} sizes="(min-width: 1024px) 400px, 100vw" />
           </div>
-          <div>
+          <div class="service__text">
             <h3>{s.title}</h3>
             <p>{s.text}</p>
+            {s.example && <p class="service__example">{servicesIntro.example}</p>}
+            <ul>
+              {s.points.map((point) => (
+                <li>{point}</li>
+              ))}
+            </ul>
           </div>
         </li>
       ))

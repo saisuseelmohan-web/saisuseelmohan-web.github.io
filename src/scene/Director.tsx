@@ -5,10 +5,10 @@ import { shared } from '../scripts/motion'
 import { currentTheme } from '../scripts/theme'
 import { loop } from './loop'
 import { STREET, type Pose } from './street-plan'
-import { DISTANCE, ease, world } from './world'
+import { DISTANCE, ease, step, world } from './world'
 
 /** Smooth path through the camera stops (Catmull-Rom, with uneven spacing handled). */
-function follow(poses: Pose[], p: number, position: Vector3, look: Vector3) {
+function follow(poses: Pose[], p: number, position: Vector3, look: Vector3, rests = false) {
   let i = 0
   while (i < poses.length - 2 && poses[i + 1][0] < p) i++
   const a = poses[i]
@@ -20,8 +20,8 @@ function follow(poses: Pose[], p: number, position: Vector3, look: Vector3) {
   const t2 = t * t
   const t3 = t2 * t
   const at = (k: number) => {
-    const m0 = i === 0 ? 0 : ((b[k] - before[k]) / (b[0] - before[0])) * span
-    const m1 = i === poses.length - 2 ? 0 : ((after[k] - a[k]) / (after[0] - a[0])) * span
+    const m0 = rests || i === 0 ? 0 : ((b[k] - before[k]) / (b[0] - before[0])) * span
+    const m1 = rests || i === poses.length - 2 ? 0 : ((after[k] - a[k]) / (after[0] - a[0])) * span
     return (2 * t3 - 3 * t2 + 1) * a[k] + (t3 - 2 * t2 + t) * m0 + (-2 * t3 + 3 * t2) * b[k] + (t3 - t2) * m1
   }
   position.set(at(1), at(2), at(3))
@@ -34,7 +34,7 @@ export function Director() {
   const size = useThree((s) => s.size)
   const ratio = useThree((s) => s.viewport.dpr)
   const m = useMemo(
-    () => ({ position: new Vector3(), look: new Vector3(), flat: new Vector3(), flatLook: new Vector3(), progress: 0, last: new Vector3(), idle: 0, started: false }),
+    () => ({ position: new Vector3(), look: new Vector3(), flat: new Vector3(), flatLook: new Vector3(), last: new Vector3(), idle: 0 }),
     [],
   )
 
@@ -90,45 +90,48 @@ export function Director() {
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05)
     world.time += dt
-    world.read()
+    world.read(dt)
     world.day = Math.abs(world.dayGoal - world.day) < 0.002 ? world.dayGoal : ease(world.day, world.dayGoal, 9, dt)
 
     const side = world.dayGoal
     scene.environment = world.surroundings[side] ?? world.surroundings[1 - side]
     scene.environmentIntensity = world.dayGoal ? 0.95 : 0.8
 
-    // Pointer: a gentle look around, and wind for the flame.
+    // Pointer: a gentle look around.
     const px = world.pointer.x
     const py = world.pointer.y
     world.pointer.set(ease(px, m.last.x, 5, dt), ease(py, m.last.y, 5, dt))
-    const breeze = Math.sin(world.time * 0.6) * 0.07 + Math.sin(world.time * 1.37) * 0.04
-    world.wind.set(ease(world.wind.x, MathUtils.clamp((world.pointer.x - px) * 26, -1, 1) * 0.9 + breeze, 4, dt), ease(world.wind.y, MathUtils.clamp((world.pointer.y - py) * 20, -1, 1) * 0.6, 4, dt))
-    world.flare = ease(world.flare, 0, 2.4, dt)
 
-    // The street follows the scroll a little late, which feels like a real camera.
     const s = world.street
-    m.progress = m.started ? ease(m.progress, s.progress, 9, dt) : s.progress
-    s.progress = m.progress
-    m.started = true
-
     const centre = -(world.flat + world.height / 2) * world.unit
     m.flat.set(world.pointer.x * 0.16, centre + world.pointer.y * 0.1, DISTANCE)
     m.flatLook.set(0, centre, 0)
-    if (s.weight > 0.0005) {
-      follow(world.portrait ? STREET.tall : STREET.wide, s.progress, m.position, m.look)
-      const ground = -(s.top + world.height / 2) * world.unit + STREET.y
+    const down = world.above ? step(world.dive.progress, 0.14, 1) : 0
+    if (down > 0) {
+      // One long push towards India. The distance shrinks by the same share at every step, so the speed feels even.
+      const start = m.position.subVectors(m.flat, world.india).length()
+      m.position.normalize().lerp(world.outwards, step(down, 0.1, 0.8)).normalize()
+      m.position.multiplyScalar(start * (1.15 / start) ** down).add(world.india)
+      m.flat.copy(m.position)
+      m.flatLook.lerp(world.india, step(down, 0, 0.42))
+    }
+    if (s.weight > 0) {
+      follow(world.portrait ? STREET.tall : STREET.wide, s.progress, m.position, m.look, world.portrait)
+      const ground = (-world.height / 2) * world.unit + STREET.y
       m.position.y += ground
       m.look.y += ground
       m.position.x += world.pointer.x * 0.22
       m.position.y += world.pointer.y * 0.12
-      m.flat.lerp(m.position, s.weight)
-      m.flatLook.lerp(m.look, s.weight)
+      // If the page has already moved on, the street moves up with it.
+      const gone = world.flat * world.unit
+      m.flat.copy(m.position).setY(m.position.y - gone)
+      m.flatLook.copy(m.look).setY(m.look.y - gone)
     }
     camera.position.copy(m.flat)
     camera.lookAt(m.flatLook)
 
     // Rest when nothing 3D is on the screen.
-    const busy = s.weight > 0.0005 || shared.fuseOn || world.sparkPower > 0.01 || world.day !== world.dayGoal || Object.keys(world.boxes).some((n) => !['about', 'portrait', 'street'].includes(n) && world.near(n, 0.02))
+    const busy = s.weight > 0 || shared.routeOn || world.courierPower > 0.01 || world.day !== world.dayGoal || Object.keys(world.boxes).some((n) => !['about', 'portrait', 'street'].includes(n) && world.near(n, 0.02))
     m.idle = busy ? 0 : m.idle + dt
     if (m.idle > 0.6) loop.rest()
   }, -4)

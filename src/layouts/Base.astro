@@ -10,45 +10,55 @@ interface Props {
 }
 const { title = site.title, description = site.description, index = true } = Astro.props
 const address = new URL(Astro.url.pathname, Astro.site).href
-const shareImage = new URL('/share.jpg', Astro.site).href
+const shareImage = new URL('/share-v2.jpg', Astro.site).href
+
+const home = Astro.site!.href
 
 const schema = {
   '@context': 'https://schema.org',
-  '@type': 'ProfessionalService',
-  '@id': `${Astro.site}#business`,
-  name: site.name,
-  description,
-  url: Astro.site?.href,
-  image: shareImage,
-  telephone: '+91-8331919211',
-  email: contact.emailText,
-  founder: { '@type': 'Person', name: site.name },
-  address: { '@type': 'PostalAddress', addressLocality: 'Eluru', addressRegion: 'Andhra Pradesh', addressCountry: 'IN' },
-  areaServed: ['Eluru', 'Andhra Pradesh', 'Worldwide'],
-  sameAs: [contact.linkedin],
-  hasOfferCatalog: {
-    '@type': 'OfferCatalog',
-    name: 'Services',
-    itemListElement: services.map((s) => ({
-      '@type': 'Offer',
-      itemOffered: { '@type': 'Service', name: s.title, description: s.text },
-    })),
-  },
-  subjectOf: projects.map((p) => ({ '@type': 'WebSite', name: p.name, url: p.url })),
+  '@graph': [
+    { '@type': 'WebSite', '@id': `${home}#website`, url: home, name: site.name, inLanguage: 'en', publisher: { '@id': `${home}#business` } },
+    {
+      '@type': 'Organization',
+      '@id': `${home}#business`,
+      name: site.name,
+      url: home,
+      logo: `${home}icon-512.png`,
+      image: shareImage,
+      description: site.description,
+      email: contact.emailText,
+      telephone: '+918331919211',
+      address: { '@type': 'PostalAddress', addressLocality: 'Eluru', addressRegion: 'Andhra Pradesh', addressCountry: 'IN' },
+      areaServed: [{ '@type': 'Country', name: 'India' }, 'Worldwide'],
+      founder: { '@id': `${home}#sai` },
+      contactPoint: { '@type': 'ContactPoint', contactType: 'sales', url: contact.whatsappBase, telephone: '+918331919211', email: contact.emailText, areaServed: 'Worldwide', availableLanguage: 'English' },
+      hasOfferCatalog: {
+        '@type': 'OfferCatalog',
+        name: 'Services',
+        itemListElement: services.map((s) => ({ '@type': 'Offer', itemOffered: { '@type': 'Service', name: s.title, description: s.text } })),
+      },
+    },
+    { '@type': 'Person', '@id': `${home}#sai`, name: site.name, url: home, sameAs: [contact.linkedin] },
+    ...projects.map((p) => ({ '@type': 'WebSite', name: p.name, url: p.url, creator: { '@id': `${home}#sai` } })),
+  ],
 }
 ---
 
 <!doctype html>
-<html lang="en-IN">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    {index ? <link rel="canonical" href={address} /> : <meta name="robots" content="noindex" />}
-    <meta name="theme-color" content="#150908" />
+    {index ? <Fragment><link rel="canonical" href={address} /><meta name="robots" content="max-image-preview:large" /></Fragment> : <meta name="robots" content="noindex" />}
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#070b20" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#cbe6fb" />
+    <meta name="author" content={site.name} />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon-96.png" type="image/png" sizes="96x96" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="icon" href="/favicon.png" type="image/png" sizes="48x48" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="sitemap" href="/sitemap-index.xml" />
     <meta property="og:type" content="website" />
@@ -56,14 +66,13 @@ const schema = {
     <meta property="og:description" content={description} />
     <meta property="og:url" content={address} />
     <meta property="og:site_name" content={site.name} />
-    <meta property="og:locale" content="en_IN" />
     <meta property="og:image" content={shareImage} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content={site.shareImageAlt} />
     <meta name="twitter:card" content="summary_large_image" />
-    <Font cssVariable="--font-anek" preload />
-    <Font cssVariable="--font-atkinson" preload />
+    <Font cssVariable="--font-heading" preload />
+    <Font cssVariable="--font-text" preload />
     <script is:inline>
       // Runs before the first paint: picks the theme and the 3D level, so nothing flashes or jumps.
       ;(function () {
@@ -75,19 +84,22 @@ const schema = {
         var light = matchMedia('(prefers-color-scheme: light)').matches
         var theme = saved === 'light' || saved === 'dark' ? saved : light ? 'light' : 'dark'
         root.dataset.theme = theme
-        document.querySelector('meta[name=theme-color]').content = theme === 'light' ? '#fff7ea' : '#150908'
+        document.querySelectorAll('meta[name=theme-color]').forEach(function (m) {
+          m.content = theme === 'light' ? '#cbe6fb' : '#070b20'
+        })
 
         var asked = new URLSearchParams(location.search).get('tier')
         var calm = matchMedia('(prefers-reduced-motion: reduce)').matches
         var weak = (navigator.deviceMemory && navigator.deviceMemory <= 2) || (navigator.connection && navigator.connection.saveData)
         var touch = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700
         var tier = /^(full|mobile|lite)$/.test(asked) ? asked : weak ? 'lite' : touch ? 'mobile' : 'full'
-        if (calm || !window.WebGL2RenderingContext) tier = 'lite'
+        // A very low window (for example at 400% zoom) has no room for the walk along the street.
+        if (calm || !window.WebGL2RenderingContext || innerHeight < 340 || !(window.CSS && CSS.supports('height', '100svh'))) tier = 'lite'
         root.dataset.tier = tier
         root.dataset.mode = tier === 'lite' ? 'still' : '3d'
       })()
     </script>
-    <script type="application/ld+json" is:inline set:html={JSON.stringify(schema)} />
+    {index && <script type="application/ld+json" is:inline set:html={JSON.stringify(schema)} />}
   </head>
   <body>
     <slot />

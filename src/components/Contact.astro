@@ -1,24 +1,49 @@
 ---
+import Icon from './Icon.astro'
 import Still from './Still.astro'
 import WhatsAppButton from './WhatsAppButton.astro'
 import { contact, contactSection, words } from '../data/site'
+const { builder } = contactSection
 ---
 
 <section class="contact wrap" id="contact" data-chapter="contact">
   <div class="contact__grid">
     <div class="contact__card">
-      <div class="stage contact__stage" data-stage="card"><Still name="card" sizes="(min-width: 1024px) 52vw, 100vw" /></div>
+      <div class="stage contact__stage" data-stage="card"><Still name="card" sizes="(min-width: 1024px) 46vw, 100vw" /></div>
       <button class="turn" type="button" data-turn-card>{contactSection.turnCard}</button>
     </div>
     <div class="contact__text">
-      <h2 data-heat>{contactSection.heading}</h2>
+      <h2 data-rise>{contactSection.heading}</h2>
       <p class="lead">{contactSection.text}</p>
       <WhatsAppButton mark="contact" />
       <ul class="contact__links">
         <li><a class="link" href={contact.phoneHref}>{words.call}: {contact.phoneText}</a></li>
         <li><a class="link" href={contact.emailHref}>{contact.emailText}</a></li>
-        <li><a class="link" href={contact.linkedin} target="_blank" rel="noopener">{words.linkedin}</a></li>
+        <li><a class="link" href={contact.linkedin} target="_blank" rel="noopener">{words.linkedin}<span class="sr-only"> (opens in a new tab)</span></a></li>
       </ul>
     </div>
   </div>
+  <form class="builder" data-builder data-start={builder.start} data-whatsapp={contact.whatsappBase} data-email={contact.emailAddress} data-subject={contact.emailSubject} hidden>
+    <div class="builder__ask">
+      <h3>{builder.heading}</h3>
+      <fieldset>
+        <legend>{builder.kind}</legend>
+        {builder.kinds.map((k) => <label class="chip"><input type="radio" name="kind" value={k} /><span>{k}</span></label>)}
+      </fieldset>
+      <fieldset>
+        <legend>{builder.need}</legend>
+        {builder.needs.map((n) => <label class="chip"><input type="checkbox" name="need" value={n} /><span>{n}</span></label>)}
+      </fieldset>
+      <label class="builder__where"><span>{builder.where}</span><input name="where" maxlength="60" autocomplete="off" placeholder={builder.whereHint} /></label>
+    </div>
+    <div class="builder__letter">
+      <h4>{builder.preview}</h4>
+      <output data-builder-text aria-live="off">{builder.start}</output>
+      <div class="builder__send">
+        <a class="cta" data-builder-whatsapp href={contact.whatsapp} target="_blank" rel="noopener"><Icon name="whatsapp" />{builder.whatsapp}</a>
+        <a class="cta cta--second" data-builder-email href={contact.emailHref}><Icon name="mail" />{builder.email}</a>
+      </div>
+      <small>{builder.note}</small>
+    </div>
+  </form>
 </section>

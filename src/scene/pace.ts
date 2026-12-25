@@ -23,6 +23,7 @@ interface Program {
   isReady(): boolean
   getUniforms(): unknown
   getAttributes(): unknown
+  program?: WebGLProgram
 }
 
 /**
@@ -63,6 +64,13 @@ export async function prepare(gl: WebGLRenderer, object: Object3D, camera: Camer
     if (waiting.size) await new Promise((done) => setTimeout(done, 12))
   }
 
+  // A program that this device could not build would leave an empty space, so the page is told.
+  const chip = gl.getContext()
+  for (const m of materials) {
+    const program = programOf(m)?.program
+    if (program && !chip.isContextLost() && !chip.getProgramParameter(program, chip.LINK_STATUS)) throw new Error(`Shader failed: ${chip.getProgramInfoLog(program)}`)
+  }
+
   const pictures = new Set<Texture>()
   for (const m of materials) {
     await breathe()
@@ -79,7 +87,8 @@ export async function prepare(gl: WebGLRenderer, object: Object3D, camera: Camer
 
 /** Loads a picture without blocking the page. It arrives upside down compared with other three textures. */
 export async function picture(src: string) {
-  const file = await fetch(src)
+  // Weak mobile data often fails once, so there is a second try.
+  const file = await fetch(src).catch(() => new Promise<Response>((done) => setTimeout(() => done(fetch(src)), 1200)))
   if (!file.ok) throw new Error(`Picture not found: ${src}`)
   const t = new Texture(await createImageBitmap(await file.blob()))
   t.flipY = false

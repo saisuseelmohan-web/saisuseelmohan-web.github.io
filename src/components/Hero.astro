@@ -1,13 +1,11 @@
 ---
-import { Image } from 'astro:assets'
 import Still from './Still.astro'
 import WhatsAppButton from './WhatsAppButton.astro'
-import { hero, projects } from '../data/site'
-import { laptops } from '../data/pictures'
+import { contact, hero } from '../data/site'
 ---
 
-<section class="hero wrap" data-chapter="hero">
-  <div class="stage hero__stage" data-stage="hero"><Still name="hero" sizes="(min-width: 1024px) 56vw, 100vw" /></div>
+<section class="hero" data-chapter="hero">
+  <div class="stage hero__stage" data-stage="hero"><Still name="hero" sizes="100vw" /></div>
   <script is:inline>
     // This is the first picture on the screen, so it should not wait like the others.
     document.querySelectorAll('[data-stage=hero] .still').forEach(function (picture) {
@@ -16,24 +14,26 @@ import { laptops } from '../data/pictures'
       picture.loading = 'eager'
     })
   </script>
-  <div class="hero__text">
-    <h1 class="firelit" data-firelit>{hero.heading}</h1>
-    <p class="lead">{hero.text}</p>
-    <div class="hero__actions">
-      <WhatsAppButton mark="hero" />
-      <a class="link" href="#work">{hero.second}</a>
+  <div class="wrap hero__text">
+    <div class="hero__say">
+      <h1>{hero.heading.map((line) => <span>{line} </span>)}</h1>
+      <p class="lead">{hero.text}</p>
+      <div class="hero__actions">
+        <WhatsAppButton mark="hero" />
+        <a class="link" href={contact.emailHref}>{hero.orEmail}</a>
+      </div>
     </div>
-    <ul class="proof">
+    <ul class="facts">
       {
-        projects.map((p) => (
+        hero.facts.map((f) => (
           <li>
-            <a href={`#${p.id}`}>
-              <Image src={laptops[p.id]} alt={p.laptopAlt} widths={[240, 360]} sizes="(min-width: 600px) 180px, 30vw" loading="eager" />
-              <span>{p.short}<small>{p.kind.replace(' in Eluru', '').replace(/ since .*/, '')}</small></span>
+            <a href={f.href}>
+              <strong>{f.number}</strong> <span>{f.text}</span>
             </a>
           </li>
         ))
       }
     </ul>
   </div>
+  <p class="hero__note">{hero.globeHint}</p>
 </section>

@@ -1,30 +1,31 @@
 ---
 import { steps } from '../data/site'
-// One hand-bent fuse line. The same shape is drawn three times: unburnt, burnt and glowing.
-const fuse = 'M24 0 C 40 8, 6 14, 22 24 S 42 36, 24 46 S 4 60, 26 70 S 38 88, 24 100'
+// The paper plane's route. The same line is drawn twice: the whole way, and the part already flown.
+const route = 'M24 0 C 40 8, 6 14, 22 24 S 42 36, 24 46 S 4 60, 26 70 S 38 88, 24 100'
 ---
 
 <section class="steps wrap" id="steps" data-chapter="steps">
   <div class="steps__grid">
-    <h2 data-heat>{steps.heading}</h2>
-    <div class="steps__track" data-fuse>
-      <svg class="steps__fuse" viewBox="0 0 48 100" preserveAspectRatio="none" aria-hidden="true">
-        <path class="fuse-rest" d={fuse}></path>
-        <path class="fuse-burnt" d={fuse} pathLength="1" stroke-dasharray="0 1"></path>
-        <path class="fuse-hot" d={fuse} pathLength="1" stroke-dasharray="0 1"></path>
+    <h2 data-rise>{steps.heading}</h2>
+    <div class="steps__track" data-route>
+      <svg class="steps__route" viewBox="0 0 48 100" preserveAspectRatio="none" aria-hidden="true">
+        <path class="route-all" d={route}></path>
+        <path class="route-flown" d={route}></path>
       </svg>
       <ol class="steps__list">
-      {
-        steps.list.map((s, i) => (
-          <li data-step>
-            <h3>
-              <span>{i + 1}</span>
-              {s.title}
-            </h3>
-            <p>{s.text}</p>
-          </li>
-        ))
-      }
+        {
+          steps.list.map((s, i) => (
+            <li class="letter" data-step>
+              <span class="letter__stamp" aria-hidden="true">{i + 1}</span>
+              <h3>{s.title}</h3>
+              <p>{s.text}</p>
+              <dl>
+                <div><dt>{steps.you}</dt><dd>{s.you}</dd></div>
+                <div><dt>{steps.me}</dt><dd>{s.me}</dd></div>
+              </dl>
+            </li>
+          ))
+        }
       </ol>
     </div>
   </div>

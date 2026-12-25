@@ -8,28 +8,26 @@ export default defineConfig({
   trailingSlash: 'ignore',
   integrations: [react(), sitemap()],
   build: { inlineStylesheets: 'always' },
+  // One family in two weights: Anek Latin by Ek Type, Mumbai. A wider cut for headings, a normal one for text.
   fonts: [
     {
       provider: fontProviders.local(),
-      name: 'Anek Spark',
-      cssVariable: '--font-anek',
-      fallbacks: ['Arial Black', 'sans-serif'],
-      options: {
-        variants: [{ src: ['./src/assets/fonts/anek-spark-wdth.woff2'], weight: 800, style: 'normal', stretch: '100% 125%' }],
-      },
+      name: 'Anek Heading',
+      cssVariable: '--font-heading',
+      fallbacks: ['Arial', 'sans-serif'],
+      options: { variants: [{ src: ['./src/assets/fonts/anek-heading.woff2'], weight: 600, style: 'normal' }] },
     },
     {
       provider: fontProviders.local(),
-      name: 'Atkinson Spark',
-      cssVariable: '--font-atkinson',
-      fallbacks: ['Verdana', 'sans-serif'],
-      options: {
-        variants: [{ src: ['./src/assets/fonts/atkinson-spark.woff2'], weight: '400 700', style: 'normal' }],
-      },
+      name: 'Anek Text',
+      cssVariable: '--font-text',
+      fallbacks: ['Arial', 'sans-serif'],
+      options: { variants: [{ src: ['./src/assets/fonts/anek-text.woff2'], weight: '400 600', style: 'normal' }] },
     },
   ],
   vite: {
     plugins: [tailwindcss()],
-    build: { chunkSizeWarningLimit: 1200 },
+    // Older iPhones, iPads and Macs cannot move past Safari 15, so the code is written for it.
+    build: { target: ['safari15', 'ios15', 'chrome99', 'firefox100'], cssTarget: ['safari15', 'ios15', 'chrome99', 'firefox100'], chunkSizeWarningLimit: 1200 },
   },
 })

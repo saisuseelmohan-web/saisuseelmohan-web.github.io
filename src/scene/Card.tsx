@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { Group, MathUtils, Mesh, MeshStandardMaterial, NoColorSpace, Raycaster, Vector2 } from 'three'
+import { Group, MathUtils, Mesh, MeshStandardMaterial, Raycaster, Vector2 } from 'three'
 import { contact, site, words } from '../data/site'
 import { Glow, makeGlow } from './glow'
-import { forge, heatUniforms } from './heat'
 import { bodyFont, displayFont, Kit, paint, roundedRect } from './kit'
 import { breathe } from './pace'
 import { Stage } from './Stage'
@@ -14,47 +13,72 @@ const CH = 2.46
 const PX = 1400
 const PY = Math.round((PX * CH) / CW)
 
-type Draw = (c: CanvasRenderingContext2D, ink: string, soft: string, varnish: string) => void
+const INK = '#1c2f63'
+const RED = '#b5122f'
 
-function flame(c: CanvasRenderingContext2D, x: number, y: number, s: number, line = false) {
-  c.beginPath()
-  c.moveTo(x, y - s)
-  c.bezierCurveTo(x + s * 0.16, y - s * 0.5, x + s * 0.62, y - s * 0.26, x + s * 0.5, y + s * 0.26)
-  c.bezierCurveTo(x + s * 0.42, y + s * 0.62, x - s * 0.42, y + s * 0.62, x - s * 0.5, y + s * 0.26)
-  c.bezierCurveTo(x - s * 0.58, y - s * 0.12, x - s * 0.12, y - s * 0.34, x, y - s)
-  c.closePath()
-  if (line) c.stroke()
-  else c.fill()
+type Draw = (c: CanvasRenderingContext2D) => void
+
+/** The folded plane of the logo, `s` pixels wide. */
+function plane(c: CanvasRenderingContext2D, x: number, y: number, s: number, colors = ['#d42a48', '#7e0a1f', '#b5122f']) {
+  const k = s / 32
+  const parts = [[31, 1, 1, 12.5, 10, 16.7], [31, 1, 10, 16.7, 11.5, 27, 16.5, 20.2], [31, 1, 14.5, 18.6, 24, 25]]
+  parts.forEach((p, i) => {
+    c.fillStyle = colors[i]
+    c.beginPath()
+    for (let n = 0; n < p.length; n += 2) c.lineTo(x + p[n] * k, y + p[n + 1] * k)
+    c.fill()
+  })
 }
 
-const front: Draw = (c, ink, soft, varnish) => {
-  // A large flame in glossy varnish. It shows best when the light slides over it.
+const front: Draw = (c) => {
+  // The plane's route, then a stamp with the small Earth.
+  c.strokeStyle = '#9db4dc'
+  c.lineWidth = 7
+  c.setLineDash([20, 18])
+  c.beginPath()
+  c.moveTo(250, 178)
+  c.bezierCurveTo(480, 60, 640, 330, 1010, 190)
+  c.stroke()
+  c.setLineDash([])
+  plane(c, 96, 100, 138)
+  c.fillStyle = '#2f5aa8'
+  c.fillRect(1040, 92, 250, 292)
+  c.strokeStyle = '#f8faff'
+  c.lineWidth = 12
+  c.setLineDash([0.1, 24])
+  c.lineCap = 'round'
+  c.strokeRect(1040, 92, 250, 292)
+  c.setLineDash([])
   c.save()
   c.beginPath()
-  c.roundRect(38, 38, PX - 76, PY - 76, 44)
+  c.arc(1165, 218, 82, 0, 7)
+  c.fillStyle = '#7cc4ee'
+  c.fill()
   c.clip()
-  c.strokeStyle = varnish
-  for (let i = 0; i < 6; i++) {
-    c.lineWidth = 30 - i * 3
-    flame(c, 1090, 520 + i * 16, 560 - i * 96, true)
+  c.fillStyle = '#58b27a'
+  for (const [x, y, w, h, r] of [[1128, 186, 54, 40, 0.4], [1202, 226, 44, 62, -0.3], [1144, 270, 60, 22, 0.1], [1186, 152, 40, 18, 0.2]]) {
+    c.beginPath()
+    c.ellipse(x, y, w, h, r, 0, 7)
+    c.fill()
   }
   c.restore()
-  c.strokeStyle = ink
-  c.lineWidth = 5
-  c.beginPath()
-  c.roundRect(38, 38, PX - 76, PY - 76, 44)
-  c.stroke()
-  c.fillStyle = ink
-  flame(c, 158, 190, 86)
-  c.font = `800 134px ${displayFont()}`
+  c.fillStyle = '#f8faff'
+  c.font = `600 46px ${displayFont()}`
+  c.textAlign = 'center'
+  c.fillText('INDIA', 1165, 354)
+  c.textAlign = 'left'
+  c.fillStyle = INK
   c.textBaseline = 'alphabetic'
   const [first, ...rest] = site.name.split(' ')
-  c.fillText(`${first} ${rest[0]}`, 92, 486)
-  c.fillText(rest.slice(1).join(' '), 92, 606)
-  c.fillStyle = soft
+  c.font = `600 134px ${displayFont()}`
+  c.fillText(`${first} ${rest[0]}`, 92, 452)
+  c.fillText(rest.slice(1).join(' '), 92, 572)
+  c.font = `600 47px ${bodyFont()}`
+  c.fillStyle = RED
+  c.fillText('Any business. Any problem.', 95, 650)
+  c.fillStyle = '#43517c'
   c.font = `500 43px ${bodyFont()}`
-  c.fillText('Websites for clinics, hospitals', 95, 686)
-  c.fillText('and local businesses', 95, 738)
+  c.fillText(site.place, 95, 712)
 }
 
 interface Button {
@@ -70,66 +94,67 @@ const buttons: Button[] = [
 ]
 const BH = 172
 
-const back: Draw = (c, ink, soft) => {
+const back: Draw = (c) => {
   c.textBaseline = 'middle'
   c.textAlign = 'center'
   buttons.forEach((b) => {
     c.beginPath()
     c.roundRect(110, b.y, PX - 220, BH, 34)
     c.lineWidth = 5
-    if (b.main) {
-      c.fillStyle = ink
-      c.fill()
-      c.fillStyle = soft === '#000' ? '#000' : '#2a0c0e'
-    } else {
-      c.strokeStyle = ink
-      c.stroke()
-      c.fillStyle = ink
-    }
-    c.font = `${b.main ? 800 : 700} ${b.main ? 78 : 62}px ${b.main ? displayFont() : bodyFont()}`
+    c.fillStyle = b.main ? RED : '#f8faff'
+    c.fill()
+    c.strokeStyle = b.main ? RED : INK
+    c.stroke()
+    c.fillStyle = b.main ? '#f8faff' : INK
+    c.font = `600 ${b.main ? 78 : 62}px ${b.main ? displayFont() : bodyFont()}`
     c.fillText(b.label, PX / 2, b.y + BH / 2 + (b.main ? 6 : 2))
   })
 }
 
-/** Colour picture plus a mask that makes the lettering real metal foil. */
+/** Warm paper with an airmail border, a few fold lines and the words. */
 function face(draw: Draw) {
-  const color = paint(PX, PY, (c, w, h) => {
-    const g = c.createLinearGradient(0, 0, w, h)
-    g.addColorStop(0, '#a30f35')
-    g.addColorStop(1, '#5c0822')
-    c.fillStyle = g
+  return paint(PX, PY, (c, w, h) => {
+    c.fillStyle = '#fff8e9'
     c.fillRect(0, 0, w, h)
-    draw(c, '#ffd68a', '#ffe9cc', '#a81a3c')
+    c.save()
+    c.beginPath()
+    c.rect(0, 0, w, h)
+    c.rect(30, 30, w - 60, h - 60)
+    c.clip('evenodd')
+    for (let i = -10, n = 0; i < 40; i++, n++) {
+      c.fillStyle = ['#c62845', '#fff8e9', '#2f5aa8', '#fff8e9'][n % 4]
+      c.beginPath()
+      c.moveTo(i * 56, h); c.lineTo(i * 56 + 56, h); c.lineTo(i * 56 + 56 + h * 0.5, 0); c.lineTo(i * 56 + h * 0.5, 0)
+      c.fill()
+    }
+    c.restore()
+    c.strokeStyle = 'rgba(120, 100, 70, 0.13)'
+    c.lineWidth = 4
+    for (const [x1, y1, x2, y2] of [[30, h / 2, w - 30, h / 2], [30, h - 30, w * 0.42, h / 2], [30, 30, w * 0.42, h / 2]]) {
+      c.beginPath()
+      c.moveTo(x1, y1)
+      c.lineTo(x2, y2)
+      c.stroke()
+    }
+    draw(c)
   })
-  const mask = paint(PX, PY, (c, w, h) => {
-    c.fillStyle = 'rgb(0,170,0)'
-    c.fillRect(0, 0, w, h)
-    draw(c, 'rgb(0,70,245)', '#000', 'rgb(0,46,0)')
-  })
-  mask.colorSpace = NoColorSpace
-  return { color, mask }
 }
 
 /** Everything the card needs, made in small slices. */
 export async function buildCard() {
-  const heat = heatUniforms()
-  const sheen = { value: 0 }
   const make = async (draw: Draw) => {
     await breathe()
-    const { color, mask } = face(draw)
-    return forge(new MeshStandardMaterial({ map: color, metalnessMap: mask, roughnessMap: mask, metalness: 1, roughness: 1 }), heat, 1.5, sheen)
+    return new MeshStandardMaterial({ map: face(draw), roughness: 0.75, metalness: 0 })
   }
   const edge = new Kit()
-  edge.slab(roundedRect(CW - 0.02, CH - 0.02, 0.12), 0.05, 0, 0, -0.025, '#e2a548', undefined, 0.012)
+  edge.slab(roundedRect(CW - 0.02, CH - 0.02, 0.05), 0.05, 0, 0, -0.025, '#f1e4c8', undefined, 0.012)
   return {
-    heat,
-    sheen,
     front: await make(front),
     back: await make(back),
     body: await edge.build(),
-    edge: forge(new MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 0.25 }), heat, 1.5),
-    halo: makeGlow('#ff4a12', 0, 0, 2.2),
-    shade: makeGlow('#5a1408', 0, 1, 1.7),
+    edge: new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }),
+    halo: makeGlow('#8fb4ff', 0, 0, 2.2),
+    shade: makeGlow('#16234f', 0, 1, 1.7),
   }
 }
 
@@ -207,9 +232,8 @@ export function Card({ parts }: { parts: Awaited<ReturnType<typeof buildCard>> }
     if (!spin.current || !world.near('card')) return
     const r = world.reach('card')
     const d = world.day
-    const made = step(r, 0.24, 0.44)
-    parts.heat.uForm.value = made
-    parts.heat.uHeat.value = (1 - step(r, 0.36, 0.52)) * 0.9
+    const made = step(r, 0.12, 0.34)
+    spin.current.scale.setScalar(0.5 + 0.5 * made)
     motion.turn = ease(motion.turn, motion.goal, motion.drag ? 18 : 6.5, delta)
     const sway = Math.sin(world.time * 0.7) * 0.07
     spin.current.visible = made > 0.001
@@ -219,10 +243,7 @@ export function Card({ parts }: { parts: Awaited<ReturnType<typeof buildCard>> }
       0.025,
     )
     spin.current.position.y = Math.sin(world.time * 0.9) * 0.05
-    parts.sheen.value = Math.sin(spin.current.rotation.y) * 6.5 + spin.current.rotation.x * 2 + 0.5
-    parts.halo.uniforms.uPower.value = made * mix(0.44, 0.2, d)
-    parts.halo.uniforms.uCover.value = d * 0.6
-    parts.halo.uniforms.uColor.value.set(d > 0.5 ? '#ffb27a' : '#ff3d10')
+    parts.halo.uniforms.uPower.value = made * mix(0.24, 0, d)
     parts.shade.uniforms.uPower.value = made * mix(0, 0.4, d)
   })
 

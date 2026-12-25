@@ -1,0 +1,117 @@
+---
+import { projects, tryIt } from '../data/site'
+const from = (id: string) => projects.find((p) => p.id === id)!.short
+const { hours, language, callback, breathing, example, inbox } = tryIt
+---
+
+<section class="try wrap" id="try">
+  <div class="section-head">
+    <h2 data-rise>{tryIt.heading}</h2>
+    <p class="lead">{tryIt.text}</p>
+  </div>
+  <div class="try__grid">
+    <article class="gadget gadget--example needs-js" data-example>
+      <div class="example__top">
+        <p class="example__label">{example.label}</p>
+        <h3>{example.title}</h3>
+        <p>{example.text}</p>
+        <fieldset>
+          <legend>{example.kind}</legend>
+          {example.kinds.map((k, i) => <label class="chip"><input type="radio" name="example-kind" value={k.id} checked={i === 0} /><span>{k.name}</span></label>)}
+        </fieldset>
+        {
+          example.kinds.map((k, i) => (
+            <fieldset data-example-kind={k.id} data-start={k.start} data-row={k.row} hidden={i > 0}>
+              <legend>{example.wants}</legend>
+              {k.items.map((item, n) => <label class="chip"><input type="checkbox" value={item} checked={n < 2} /><span>{item}</span></label>)}
+            </fieldset>
+          ))
+        }
+      </div>
+      <div class="gadget__screen">
+        <h4>{example.customer}</h4>
+        <output class="bubble" data-example-text aria-live="off"></output>
+        <h4>{example.owner}</h4>
+        <p class="example__row"><b data-example-row></b><span data-example-list></span></p>
+        <small>{callback.done}</small>
+      </div>
+    </article>
+
+    <article class="gadget gadget--example needs-js" data-inbox>
+      <div class="example__top">
+        <p class="example__label">{inbox.label}</p>
+        <h3>{inbox.title}</h3>
+        <p>{inbox.text}</p>
+        <button type="button" class="pill inbox__button" data-inbox-button data-start={inbox.button} data-again={inbox.again}>{inbox.button}</button>
+      </div>
+      <div class="gadget__screen">
+        <p class="inbox__state" role="status" data-inbox-state data-fresh={inbox.fresh} data-done={inbox.done}>{inbox.fresh}</p>
+        <ul class="inbox">
+          {inbox.messages.map((m) => (
+            <li data-kind={m.kind}>
+              <b>{inbox.kinds[m.kind]}</b>
+              <span>{m.text}</span>
+              <small>{inbox.draft}: {m.draft}</small>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </article>
+
+    <article class="gadget gadget--hours" data-hours>
+      <h3>{hours.title}</h3>
+      <p>{hours.text}</p>
+      <div class="gadget__screen">
+        <p class="hours__clock needs-js"><span data-india-time>--:--</span><small>{hours.now}</small></p>
+        <p class="hours__state" data-state="closed"><i></i><span data-hours-text>Monday to Saturday: 10.00 am to 2 pm and 5.00 pm to 8.00 pm</span></p>
+        <div class="hours__day" aria-hidden="true">
+          {hours.sessions.map((s) => <b style={`left:${(s.from / 1440) * 100}%;width:${((s.to - s.from) / 1440) * 100}%`} />)}
+          <em data-hours-hand></em>
+        </div>
+      </div>
+      <a class="gadget__from" href="#hamini">{tryIt.from} {from(hours.project)} website</a>
+    </article>
+
+    <article class="gadget gadget--language" data-language>
+      <h3>{language.title}</h3>
+      <p>{language.text}</p>
+      <div class="gadget__screen">
+        {
+          (['en', 'te'] as const).map((l) => (
+            <div class="language__page" lang={l} data-page={l} hidden={l === 'te'}>
+              <strong>{language[l].heading}</strong>
+              <span>{language[l].action}</span>
+            </div>
+          ))
+        }
+        <button type="button" class="pill" data-switch-language lang="te" data-en={language.en.button} data-te={language.te.button}>{language.en.button}</button>
+      </div>
+      <a class="gadget__from" href="#hamini">{tryIt.from} {from(language.project)} website</a>
+    </article>
+
+    <article class="gadget gadget--callback">
+      <h3>{callback.title}</h3>
+      <p>{callback.text}</p>
+      <form class="gadget__screen callback" data-callback data-start={callback.start}>
+        <label>{callback.name}<input name="name" maxlength="40" autocomplete="off" /></label>
+        <label>{callback.phone}<input name="phone" maxlength="20" inputmode="tel" autocomplete="off" /></label>
+        <label class="callback__long">{callback.message}<input name="message" maxlength="120" autocomplete="off" /></label>
+        <output class="bubble" data-callback-text aria-live="off">{callback.start}</output>
+        <button type="submit" class="pill">{callback.send}</button>
+        <p class="callback__done" role="status" data-callback-done data-text={callback.done}></p>
+      </form>
+      <a class="gadget__from" href="#sri">{tryIt.from} {from(callback.project)} website</a>
+    </article>
+
+    <article class="gadget gadget--breath" data-breath data-words={JSON.stringify([breathing.ready, breathing.in, breathing.hold, breathing.out])}>
+      <h3>{breathing.title}</h3>
+      <p>{breathing.text}</p>
+      <div class="gadget__screen">
+        <div class="breath__ring"><span data-breath-word role="status">{breathing.ready}</span><b data-breath-count>4-7-8</b></div>
+        <button type="button" class="pill" data-breath-button data-start={breathing.start} data-stop={breathing.stop}>{breathing.start}</button>
+        <small>{breathing.safety}</small>
+      </div>
+      <a class="gadget__from" href="#hamini">{tryIt.from} {from(breathing.project)} website</a>
+    </article>
+  </div>
+</section>

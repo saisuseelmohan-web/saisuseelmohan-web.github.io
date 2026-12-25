@@ -24,9 +24,16 @@ class World {
   width = 1
   height = 1
   unit = 1
-  /** Page scroll without the part where the street is pinned. */
+  /** Page scroll without the long first part, where one picture stays pinned: Earth, clouds, street. */
   flat = 0
   scroll = 0
+  /** Where the camera is on that pinned path, in page pixels. It follows the scroll a little late, like a real camera. */
+  fly = -1
+  /** From the Earth down into the clouds. The street begins where this ends. */
+  dive = { progress: 0 }
+  /** India on the Earth, and the direction that points out of the ground there. */
+  india = new Vector3(0, 0, 1)
+  outwards = new Vector3(0, 0, 1)
   street = { top: 0, travel: 1, progress: 0, weight: 0 }
   boxes: Record<string, Box> = {}
   /** 0 is the night design, 1 is the day design. */
@@ -34,16 +41,12 @@ class World {
   dayGoal = 0
   time = 0
   pointer = new Vector2()
-  /** Speed of the pointer, used to bend the flame. */
-  wind = new Vector2()
-  flare = 0
-  flame = new Vector3()
-  spark = new Vector3()
-  sparkPower = 0
+  courier = new Vector3()
+  courierPower = 0
   lamps = [0, 0, 0]
-  /** Strength of the one moving light: the flame, an open door, or the glow on the card. */
-  key = { power: 0 }
   portrait = false
+  /** Where the first headline starts, in pixels from the top of the page. In portrait the Earth fills the room above it. */
+  say = 0
   /** Goes up each time the device cannot keep up. */
   slow = 0
   canvas: HTMLElement | null = null
@@ -59,6 +62,11 @@ class World {
     document.querySelector(`[data-stage="${name}"]`)?.setAttribute('data-ready', '')
   }
 
+  /** True while the Earth is on the screen, false from the street on. */
+  get above() {
+    return this.fly < this.street.top
+  }
+
   get full() {
     return this.tier === 'full'
   }
@@ -69,19 +77,18 @@ class World {
   private findWords() {
     const range = document.createRange()
     this.words = []
-    document.querySelectorAll<HTMLElement>('main h1, main h2, main h3, main p, main .points li, main .link, main .proof').forEach((el) => {
-      if (el.closest('[data-street], .sr-only')) return
+    document.querySelectorAll<HTMLElement>('main h1, main h2, main h3, main p, main .points li, main .link, main .proof, main summary, main .service li, main .far, main .letter, main .gadget, main .service__stage, main .questions__ask, main .questions__list').forEach((el) => {
+      if (el.closest('.hero, [data-street], .sr-only')) return
       range.selectNodeContents(el)
       const r = range.getBoundingClientRect()
       if (!r.width) return
-      let top = r.top + scrollY
-      if (top > this.street.top + 10) top -= this.street.travel
+      const top = this.toFlat(r.top + scrollY)
       this.words.push([r.left, top, r.right, top + r.height])
     })
   }
 
   /**
-   * 0 right behind words, 1 in open space. Bright sparks use it to dim themselves, so every word stays easy to read.
+   * 0 right behind words, 1 in open space. The plane uses it to fade, so every word stays easy to read.
    * `x` and `y` are in world units on the page plane, `reach` is how far the light spreads, in pixels.
    */
   room(x: number, y: number, reach: number) {
@@ -95,6 +102,11 @@ class World {
     return smoothstep(nearest, reach * 0.55, reach * 1.6)
   }
 
+  /** Page position to a position without the pinned part. */
+  private toFlat(top: number) {
+    return top > this.street.top + 10 ? top - this.street.top - this.street.travel : 0
+  }
+
   measure() {
     const canvas = this.canvas
     if (!canvas) return
@@ -102,18 +114,23 @@ class World {
     this.height = canvas.clientHeight
     this.unit = VIEW_HEIGHT / this.height
     this.portrait = this.width / this.height < 0.9
+    const first = document.querySelector<HTMLElement>('.hero h1')
+    const around = first?.offsetParent as HTMLElement | null
+    if (first && around) this.say = around.offsetTop + first.offsetTop
     const street = document.querySelector<HTMLElement>('[data-street]')
     if (street) {
       this.street.top = street.getBoundingClientRect().top + scrollY
-      this.street.travel = Math.max(1, street.offsetHeight - innerHeight)
+      this.street.travel = Math.max(1, street.offsetHeight - (street.querySelector<HTMLElement>('.street__pin')?.offsetHeight ?? innerHeight))
     }
     this.findWords()
     document.querySelectorAll<HTMLElement>('[data-stage], #about, #portrait').forEach((el) => {
       const r = el.getBoundingClientRect()
       const name = el.dataset.stage ?? el.id
-      let top = r.top + scrollY
-      if (name === 'street') top = this.street.top
-      else if (top > this.street.top + 10) top -= this.street.travel
+      if (name === 'hero' || name === 'street') {
+        this.boxes[name] = { x: 0, y: (-this.height / 2) * this.unit, w: this.width * this.unit, h: this.height * this.unit }
+        return
+      }
+      const top = this.toFlat(r.top + scrollY)
       this.boxes[name] = {
         x: (r.left + r.width / 2 - this.width / 2) * this.unit,
         y: -(top + r.height / 2) * this.unit,
@@ -125,18 +142,22 @@ class World {
 
   /** Page position (pixels from the top) to world height. */
   toY(pagePixels: number) {
-    const flat = pagePixels > this.street.top + 10 ? pagePixels - this.street.travel : pagePixels
-    return -flat * this.unit
+    return -this.toFlat(pagePixels) * this.unit
   }
 
-  read() {
+  read(dt: number) {
     const y = scrollY
     const s = this.street
     this.scroll = y
-    this.flat = y - clamp(y - s.top, 0, s.travel)
-    s.progress = clamp((y - s.top) / s.travel, 0, 1)
-    const h = this.height
-    s.weight = smoothstep(y, s.top - h * 0.8, s.top - h * 0.02) * (1 - smoothstep(y, s.top + s.travel + h * 0.02, s.top + s.travel + h * 0.8))
+    const end = s.top + s.travel
+    const goal = clamp(y, 0, end)
+    this.flat = y - goal
+    // A long jump on the page is not flown.
+    const far = Math.abs(goal - this.fly)
+    this.fly = this.fly < 0 || far > this.height * 2.5 || far < 0.4 ? goal : MathUtils.damp(this.fly, goal, 9, dt)
+    this.dive.progress = clamp(this.fly / Math.max(1, s.top), 0, 1)
+    s.progress = clamp((this.fly - s.top) / s.travel, 0, 1)
+    s.weight = this.fly >= s.top && this.fly < end - 0.5 && this.flat < this.height ? 1 : 0
   }
 
   /** How far a chapter has come into view: 0 below the screen, 0.5 in the middle, 1 above. */

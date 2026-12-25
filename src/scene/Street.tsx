@@ -29,7 +29,7 @@ import { mix, step, world } from './world'
 
 const C = STREET.clinic
 const S = STREET.shop
-const H = STREET.hospital
+const H = STREET.hotel
 
 /* ---------- Windows with rooms behind them ---------- */
 
@@ -39,7 +39,7 @@ interface Pane {
   z: number
   w: number
   h: number
-  /** 0 clinic, 1 shop, 2 hospital */
+  /** 0 clinic, 1 shop, 2 hotel */
   place: number
   /** When this window lights up, 0 first and 1 last. */
   order: number
@@ -57,7 +57,7 @@ pane(0, C - 0.78, 2.2, 0.72, 0.66, 0.6, 0)
 pane(0, C + 0.62, 2.12, 0.62, 0.86, 0.4, 0)
 // Shop: one wide opening behind the shutter.
 pane(1, S, 0.82, 1.96, 1.3, 0, 2, -0.2)
-// Hospital: entrance and four floors.
+// Hotel: entrance and four floors.
 pane(2, H, 0.62, 1.36, 0.96, 0, 3, 0.03)
 pane(2, H - 1.42, 0.7, 0.94, 0.66, 0.06, 1)
 pane(2, H + 1.42, 0.7, 0.94, 0.66, 0.1, 1)
@@ -87,10 +87,10 @@ function roomMaterial(mirror: boolean) {
     side: mirror ? DoubleSide : 0,
     uniforms: { uLamps: { value: new Vector3() }, uDay: { value: 0 }, uShutter: { value: 0 } },
     vertexShader: /* glsl */ `
-      attribute vec4 info; attribute vec2 size; varying vec4 vInfo; varying vec2 vSize; varying vec2 vUv; varying vec3 vRay; varying vec3 vWorld;
-      void main(){ vInfo = info; vSize = size; vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vWorld = w.xyz; vRay = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      attribute vec4 info; attribute vec2 size; varying vec4 vInfo; varying vec2 vSize; varying vec2 vUv; varying vec3 vRay; varying vec3 vWorld; varying float vHigh;
+      void main(){ vHigh = position.y; vInfo = info; vSize = size; vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vWorld = w.xyz; vRay = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */ `
-      varying vec4 vInfo; varying vec2 vSize; varying vec2 vUv; varying vec3 vRay; varying vec3 vWorld;
+      varying vec4 vInfo; varying vec2 vSize; varying vec2 vUv; varying vec3 vRay; varying vec3 vWorld; varying float vHigh;
       uniform vec3 uLamps; uniform float uDay, uShutter;
       ${HASH}${TO_SCREEN}
       float box(vec2 p, vec2 a, vec2 b){ vec2 s = step(a, p) * step(p, b); return s.x * s.y; }
@@ -105,17 +105,20 @@ function roomMaterial(mirror: boolean) {
             ? /* glsl */ `
         // Wet road: only the light is mirrored, long, soft and broken by the surface.
         float wob = (vnoise(vec2(vWorld.x * 7., vWorld.y * 1.6)) - .5) * .2;
-        vec2 e = smoothstep(vec2(0.), vec2(.22, .3), vUv + vec2(wob, 0.)) * smoothstep(vec2(0.), vec2(.22, .3), 1. - vUv - vec2(wob, 0.));
-        float down = exp(-abs(position_y()) * .42);
-        float a = e.x * e.y * lit * (1. - uDay) * .8 * (.55 + .45 * vnoise(vec2(vWorld.x * 2.2, vWorld.y * 9.)));
-        gl_FragColor = vec4(toScreen(vec3(1., .43, .12)) * a, 0.);`
+        vec2 e = smoothstep(vec2(0.), vec2(.34, .12), vUv + vec2(wob, 0.)) * smoothstep(vec2(0.), vec2(.34, .5), 1. - vUv - vec2(wob, 0.));
+        // Only the lights near the ground reach the road, and they fade before it ends.
+        float down = exp(-max(vHigh - .3, 0.) * 1.25) * smoothstep(2.9, 1.7, vHigh);
+        float a = e.x * e.y * down * lit * (1. - uDay) * .95 * (.55 + .45 * vnoise(vec2(vWorld.x * 2.2, vWorld.y * 9.)));
+        gl_FragColor = vec4(toScreen(vec3(1., .78, .5) * .7) * a, 0.);`
             : /* glsl */ `
         vec3 rd = normalize(vRay); rd.z = min(rd.z, -.02);
+        // Never exactly level: at eye height the sign flipped and left a dark line across the glass.
+        rd.x = rd.x < 0. ? min(rd.x, -1e-4) : max(rd.x, 1e-4); rd.y = rd.y < 0. ? min(rd.y, -1e-4) : max(rd.y, 1e-4);
         float depth = kind > 1.5 && kind < 2.5 ? .9 : 1.1;
         vec3 ro = vec3((vUv - .5) * vSize, 0.);
         vec3 half3 = vec3(vSize * .5, depth);
-        float tx = (sign(rd.x) * half3.x - ro.x) / (abs(rd.x) < 1e-4 ? 1e-4 : rd.x);
-        float ty = (sign(rd.y) * half3.y - ro.y) / (abs(rd.y) < 1e-4 ? 1e-4 : rd.y);
+        float tx = (sign(rd.x) * half3.x - ro.x) / rd.x;
+        float ty = (sign(rd.y) * half3.y - ro.y) / rd.y;
         float tz = -depth / rd.z;
         float t = min(tx, min(ty, tz));
         vec3 at = ro + rd * t;
@@ -123,7 +126,7 @@ function roomMaterial(mirror: boolean) {
         float back = step(tz, min(tx, ty));
         vec3 lampAt = vec3(0., half3.y * .92, -depth * .5);
         float glow = 1. / (1. + 2.6 * dot(at - lampAt, at - lampAt));
-        vec3 paintC = mix(vec3(1., .72, .42), vec3(1., .82, .6), hash11(id));
+        vec3 paintC = mix(vec3(.98, .90, .74), vec3(.86, .93, .96), hash11(id));
         paintC *= at.y < -half3.y + .02 ? .45 : 1.;
         // Things in the room, drawn on the back wall.
         if (back > .5) {
@@ -155,13 +158,13 @@ function roomMaterial(mirror: boolean) {
         if (kind < .5) { // curtains
           float side = min(vUv.x, 1. - vUv.x); float open = .1 + .22 * hash11(id + 7.);
           float cloth = smoothstep(open + .02, open, side + .015 * sin(vUv.y * 9. + id));
-          vec3 cc = mix(vec3(1., .5, .2), vec3(.95, .3, .16), hash11(id + 4.)) * (.5 + .22 * sin(vUv.x * 95.));
+          vec3 cc = mix(vec3(.55, .78, .86), vec3(.93, .72, .50), hash11(id + 4.)) * (.5 + .22 * sin(vUv.x * 95.));
           room = mix(room, cc * (.35 + glow), cloth * .92);
         }
         // Glass by itself: dusk at night, pale sky by day.
         float edge = pow(1. - abs(rd.z), 3.);
-        vec3 duskGlass = mix(vec3(.022, .016, .036), vec3(.085, .048, .085), vUv.y) * (.8 + .4 * hash11(id));
-        vec3 dayGlass = mix(vec3(.42, .5, .53), vec3(.8, .86, .84), smoothstep(.1, .95, vUv.y + (vUv.x - .5) * .35));
+        vec3 duskGlass = mix(vec3(.012, .02, .055), vec3(.05, .08, .17), vUv.y) * (.8 + .4 * hash11(id));
+        vec3 dayGlass = mix(vec3(.30, .48, .62), vec3(.72, .88, .96), smoothstep(.1, .95, vUv.y + (vUv.x - .5) * .35));
         vec3 glass = mix(duskGlass, dayGlass, uDay);
         float sky = mix(.06 + edge * .3, .42 + edge * .4, uDay);
         vec3 on = mix(room * 1.28, room * 1.4, uDay);
@@ -170,22 +173,22 @@ function roomMaterial(mirror: boolean) {
         #include <tonemapping_fragment>
         #include <colorspace_fragment>`
         }
-      }`.replace('position_y()', 'vWorld.y - (cameraPosition.y - 1.)'),
+      }`,
   })
 }
 
 /* ---------- Buildings and street furniture ---------- */
 
-const INK = '#7d1020'
+const INK = '#23508f'
 
 async function buildings() {
   const k = new Kit()
 
   // Clinic: two floors, sun shades, a small balcony and a water tank, as on many homes here.
-  k.box(3.1, 3.0, 1.9, C, 1.5, -0.97, '#fff0da')
-  k.box(3.18, 0.24, 1.95, C, 0.12, -0.97, '#a8442a')
+  k.box(3.1, 3.0, 1.9, C, 1.5, -0.97, '#eaf6f1')
+  k.box(3.18, 0.24, 1.95, C, 0.12, -0.97, '#2f7f7b')
   k.box(3.3, 0.09, 2.1, C, 3.03, -0.95, '#f3d9b8')
-  k.box(3.3, 0.22, 0.07, C, 3.16, 0.06, '#fff0da')
+  k.box(3.3, 0.22, 0.07, C, 3.16, 0.06, '#eaf6f1')
   k.box(3.3, 0.05, 0.12, C, 3.29, 0.06, INK)
   k.box(1.5, 0.07, 0.34, C - 0.66, 1.4, 0.15, INK)
   k.box(1.24, 0.07, 0.42, C + 0.62, 1.42, 0.2, INK)
@@ -200,10 +203,10 @@ async function buildings() {
   frame(k, C + 0.62, 2.12, 0.62, 0.86, '#5b2a1c', 2)
   k.rod(0.34, 0.34, 0.5, C - 0.85, 3.42, -1.1, '#38332f').rod(0.18, 0.33, 0.12, C - 0.85, 3.73, -1.1, '#38332f')
   // Corner bands, a string course, a rain pipe, the stair room and an air conditioner.
-  for (const x of [-1.46, 1.46]) k.box(0.17, 2.74, 0.04, C + x, 1.6, -0.01, '#f6dfc0')
-  k.box(3.14, 0.06, 0.05, C, 1.53, 0.0, '#f6dfc0')
+  for (const x of [-1.46, 1.46]) k.box(0.17, 2.74, 0.04, C + x, 1.6, -0.01, '#a9d8cc')
+  k.box(3.14, 0.06, 0.05, C, 1.53, 0.0, '#a9d8cc')
   k.rod(0.026, 0.026, 2.9, C + 1.3, 1.56, 0.03, '#8c5a3f', undefined, 8)
-  k.box(1.1, 0.62, 0.9, C + 0.7, 3.38, -1.3, '#fbe7cd').box(1.22, 0.06, 1.02, C + 0.7, 3.71, -1.3, '#e6c39b').box(0.36, 0.5, 0.02, C + 0.55, 3.32, -0.84, '#6b3a24')
+  k.box(1.1, 0.62, 0.9, C + 0.7, 3.38, -1.3, '#d3ece4').box(1.22, 0.06, 1.02, C + 0.7, 3.71, -1.3, '#e6c39b').box(0.36, 0.5, 0.02, C + 0.55, 3.32, -0.84, '#6b3a24')
   k.box(0.42, 0.28, 0.2, C - 0.04, 2.66, 0.09, '#f7efe2').rod(0.1, 0.1, 0.02, C - 0.09, 2.66, 0.195, '#8d8078', { rx: Math.PI / 2 }, 20).box(0.05, 0.2, 0.012, C + 0.1, 2.66, 0.195, '#b7aa9e')
   planter(k, C - 1.25, 0.32)
   planter(k, C - 0.1, 0.32)
@@ -231,12 +234,12 @@ async function buildings() {
   crate(k, S - 0.42, 0.4, '#c22a1c')
   crate(k, S + 0.82, 0.36, '#e0a92c')
 
-  // Hospital: four floors, a wide canopy, clean bands. No emblem on purpose.
-  k.box(4.5, 4.36, 2.4, H, 2.18, -1.22, '#fbe7d2')
-  k.box(4.58, 0.2, 2.42, H, 0.1, -1.2, '#a8442a')
+  // Hotel: four floors, a wide canopy, clean bands.
+  k.box(4.5, 4.36, 2.4, H, 2.18, -1.22, '#f6cfc4')
+  k.box(4.58, 0.2, 2.42, H, 0.1, -1.2, '#6b4a86')
   for (let i = 0; i < 4; i++) k.box(4.62, 0.09, 2.5, H, 1.32 + i * 0.86, -1.2, i === 3 ? INK : '#eec9a0')
   k.box(0.13, 3.2, 0.14, H - 2.24, 2.7, 0.03, INK).box(0.13, 3.2, 0.14, H + 2.24, 2.7, 0.03, INK)
-  k.box(4.7, 0.12, 2.6, H, 4.42, -1.2, '#eec9a0').box(4.7, 0.2, 0.07, H, 4.56, 0.06, '#fbe7d2')
+  k.box(4.7, 0.12, 2.6, H, 4.42, -1.2, '#eec9a0').box(4.7, 0.2, 0.07, H, 4.56, 0.06, '#fff4ea')
   // On the roof: stair room, two tanks and a railing.
   k.box(1.5, 0.7, 1.1, H - 0.9, 4.86, -1.4, '#f6dfc0').box(1.62, 0.07, 1.22, H - 0.9, 5.24, -1.4, INK)
   k.rod(0.3, 0.3, 0.46, H + 0.8, 4.76, -1.2, '#38332f').rod(0.16, 0.29, 0.1, H + 0.8, 5.04, -1.2, '#38332f').rod(0.3, 0.3, 0.46, H + 1.5, 4.76, -1.2, '#38332f').rod(0.16, 0.29, 0.1, H + 1.5, 5.04, -1.2, '#38332f')
@@ -255,11 +258,11 @@ async function buildings() {
   planter(k, H + 1.95, 0.42)
 
   // Pavement, kerb, lamp posts, palms and a small tree.
-  k.box(30, 0.07, 1.5, 0.6, -0.012, 0.18, '#d9b48c')
-  for (let i = 0; i < 38; i++) k.box(0.74, 0.12, 0.13, -14 + i * 0.78, 0.0, 0.98, i % 2 ? '#fff0dc' : '#c9874f')
+  k.box(30, 0.07, 1.5, 0.6, -0.012, 0.18, '#b9bfcb')
+  for (let i = 0; i < 38; i++) k.box(0.74, 0.12, 0.13, -14 + i * 0.78, 0.0, 0.98, i % 2 ? '#f4f4f0' : '#59606f')
   for (const x of lampPosts) {
-    k.rod(0.035, 0.055, 2.5, x, 1.25, 1.12, '#4a2a22').rod(0.09, 0.11, 0.14, x, 0.1, 1.12, '#4a2a22')
-    k.box(0.5, 0.04, 0.04, x + 0.22, 2.48, 1.12, '#4a2a22').rod(0.05, 0.14, 0.12, x + 0.44, 2.42, 1.12, '#4a2a22')
+    k.rod(0.035, 0.055, 2.5, x, 1.25, 1.12, '#2b3550').rod(0.09, 0.11, 0.14, x, 0.1, 1.12, '#2b3550')
+    k.box(0.5, 0.04, 0.04, x + 0.22, 2.48, 1.12, '#2b3550').rod(0.05, 0.14, 0.12, x + 0.44, 2.42, 1.12, '#2b3550')
   }
   palm(k, -1.92, -0.62, 3.6, 0.2)
   palm(k, -7.1, -0.9, 4.3, -0.3)
@@ -283,7 +286,7 @@ function planter(k: Kit, x: number, z: number) {
   k.rod(0.13, 0.09, 0.2, x, 0.12, z, '#a8442a')
   for (let i = 0; i < 9; i++) {
     const a = i * 2.4
-    k.add(() => new ConeGeometry(0.035, 0.34, 4), i % 2 ? '#5d7a3a' : '#7c9447', x + Math.cos(a) * 0.07, 0.36, z + Math.sin(a) * 0.07, { rz: -Math.cos(a) * 0.5, rx: Math.sin(a) * 0.5 })
+    k.add(() => new ConeGeometry(0.035, 0.34, 4), i % 2 ? '#3f8f4c' : '#6bb05a', x + Math.cos(a) * 0.07, 0.36, z + Math.sin(a) * 0.07, { rz: -Math.cos(a) * 0.5, rx: Math.sin(a) * 0.5 })
   }
 }
 
@@ -317,7 +320,7 @@ function palm(k: Kit, x: number, z: number, height: number, lean: number) {
       g.computeVertexNormals()
       return g
     }
-    k.add(frond, i % 2 ? '#6f8a3f' : '#587337', x + lean, height, z)
+    k.add(frond, i % 2 ? '#4f9a4d' : '#38803f', x + lean, height, z)
   }
   for (let i = 0; i < 4; i++) k.add(() => new SphereGeometry(0.075, 8, 6), '#8f5a2a', x + lean + Math.cos(i * 1.7) * 0.12, height - 0.1, z + Math.sin(i * 1.7) * 0.12)
 }
@@ -325,7 +328,7 @@ function palm(k: Kit, x: number, z: number, height: number, lean: number) {
 function tree(k: Kit, x: number, z: number, s: number) {
   k.rod(0.05 * s, 0.09 * s, 1.2 * s, x, 0.6 * s, z, '#6e4a35')
   const blobs = [[0, 1.55, 0, 0.55], [0.36, 1.36, 0.08, 0.38], [-0.36, 1.4, 0.05, 0.4], [0.12, 1.86, 0.02, 0.36], [-0.14, 1.2, 0.18, 0.32], [0.3, 1.66, 0.2, 0.28], [-0.32, 1.7, 0.12, 0.27], [0.2, 1.2, 0.26, 0.25], [-0.5, 1.22, -0.05, 0.24], [0.54, 1.18, 0, 0.22]]
-  blobs.forEach(([bx, by, bz, r], i) => k.add(() => new IcosahedronGeometry(r * s, 5), i % 2 ? '#6f8a3f' : '#5f7b39', x + bx * s, by * s, z + bz * s))
+  blobs.forEach(([bx, by, bz, r], i) => k.add(() => new IcosahedronGeometry(r * s, 5), i % 2 ? '#4c9e55' : '#37874a', x + bx * s, by * s, z + bz * s))
 }
 
 /** A parked auto-rickshaw, built from a few simple shapes. */
@@ -369,7 +372,7 @@ function shadeGeometry() {
   soft(S, 2.08, 0.036, 2.2, 0.06, 0.22, 0.65)
   soft(S + 0.02, 1.88, 0.036, 1.5, 0.4, 0.15, 0.55)
   soft(S, 1.42, 0.036, 2.2, 0.1, 0.16, 0.6)
-  // Hospital: under every band and under the canopy.
+  // Hotel: under every band and under the canopy.
   for (let i = 0; i < 4; i++) soft(H, 1.24 + i * 0.86, 0.0, 4.1, 0.03, 0.19, 0.5)
   soft(H, 4.3, 0.0, 4.0, 0.06, 0.24, 0.6)
   soft(H, 1.1, 0.0, 1.9, 0.12, 0.26, 0.75)
@@ -396,15 +399,15 @@ function shadeMaterial() {
       void main(){
         float d = length(max(abs(vAt) - vSize.xy, 0.)) / vSize.z;
         float a = pow(max(1. - d, 0.), 1.7) * vSize.w * mix(.8, .72, uDay);
-        gl_FragColor = vec4(mix(vec3(.02, .004, .01), vec3(.30, .09, .05), uDay) * a, a);
+        gl_FragColor = vec4(mix(vec3(.02, .004, .01), vec3(.10, .13, .25), uDay) * a, a);
       }`,
   })
 }
 
-/** Three hazy rows of roofs far behind: homes with parapets and water tanks, and one temple tower. */
+/** Three hazy rows of roofs far behind: homes with parapets and water tanks. */
 function townMaterial() {
   return new ShaderMaterial({
-    ...paintLight,
+    ...paintLight, transparent: false,
     uniforms: { uDay: { value: 0 } },
     vertexShader: /* glsl */ `varying vec2 vP; varying vec2 vUv; void main(){ vUv = uv; vP = vec2(position.x, position.y + 3.); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
     fragmentShader: /* glsl */ `
@@ -423,18 +426,14 @@ function townMaterial() {
           if (h2 > .35) s = max(s, below(top + .42, vP.y, px) * span(u, wide * .16, wide * .16 + .5, px));
           if (h2 < .6) s = max(s, below(top + .52, vP.y, px) * step(top + .14, vP.y) * span(u, wide * .62, wide * .62 + .32, px));
           if (h2 < .6) s = max(s, below(top + .16, vP.y, px) * max(span(u, wide * .62 + .02, wide * .62 + .06, px), span(u, wide * .62 + .26, wide * .62 + .3, px)));
-          if (i == 0) { // temple tower, stepped
-            float tx = abs(vP.x + 1.75), lv = floor((vP.y - 2.9) / .3); float w = .95 - lv * .15 - fract((vP.y - 2.9) / .3) * .05;
-            s = max(s, step(2.9, vP.y) * below(4.7, vP.y, px) * smoothstep(w + px, w - px, tx) * step(.12, w)); s = max(s, below(4.95, vP.y, px) * smoothstep(.2 + px, .2 - px, tx) * step(4.6, vP.y));
-          }
-          vec3 night = mix(vec3(.155, .046, .062), vec3(.040, .015, .028), f * .5);
-          vec3 noon = mix(vec3(.96, .69, .48), vec3(.80, .47, .30), f * .5);
+          vec3 night = mix(vec3(.055, .075, .19), vec3(.018, .028, .085), f * .5);
+          vec3 noon = mix(vec3(.62, .77, .90), vec3(.42, .60, .78), f * .5);
           float mist = smoothstep(top + .3, .2, vP.y);
-          vec3 col = mix(night, mix(noon, vec3(1., .82, .62), mist * (.55 - f * .12)), uDay);
+          vec3 col = mix(night, mix(noon, vec3(.80, .91, .98), mist * (.55 - f * .12)), uDay);
           vec2 win = vec2(fract(u / .36), fract((top - vP.y) / .46)); vec2 wid = vec2(floor(u / .36) + cell * 9., floor((top - vP.y) / .46));
           float hole = step(.3, win.x) * step(win.x, .7) * step(.34, win.y) * step(win.y, .74) * step(0., top - vP.y) * step(.09, u) * step(u, wide - .09);
           col = mix(col, mix(night * .6, col * .86, uDay), hole * .8);
-          col += vec3(1., .42, .12) * hole * step(.8, hash12(wid + f * 5.)) * (1. - uDay) * (.34 + .2 * f);
+          col += vec3(1., .76, .42) * hole * step(.8, hash12(wid + f * 5.)) * (1. - uDay) * (.34 + .2 * f);
           c = mix(c, col, s); a = max(a, s);
         }
         a *= smoothstep(0., .1, vUv.x) * smoothstep(1., .9, vUv.x);
@@ -445,13 +444,13 @@ function townMaterial() {
 
 function sign(text: string, w: number, h: number) {
   return paint(1024, Math.round((1024 * h) / w), (c, W, HH) => {
-    c.fillStyle = '#fff2da'
+    c.fillStyle = '#f8faff'
     c.fillRect(0, 0, W, HH)
-    c.fillStyle = '#9d0f28'
+    c.fillStyle = '#1d437c'
     let size = HH * 0.92
-    c.font = `800 ${size}px ${displayFont()}`
+    c.font = `600 ${size}px ${displayFont()}`
     size *= Math.min(1, (W * 0.86) / c.measureText(text).width)
-    c.font = `800 ${size}px ${displayFont()}`
+    c.font = `600 ${size}px ${displayFont()}`
     c.textAlign = 'center'
     const box = c.measureText(text)
     c.fillText(text, W / 2, HH / 2 + (box.actualBoundingBoxAscent - box.actualBoundingBoxDescent) / 2)
@@ -461,7 +460,7 @@ function sign(text: string, w: number, h: number) {
 const signs = [
   { text: 'Clinic', w: 1.3, h: 0.38, x: C - 0.66, y: 1.68, z: 0.1 },
   { text: 'Shop', w: 1.5, h: 0.4, x: S, y: 1.92, z: 0.09 },
-  { text: 'Hospital', w: 1.95, h: 0.44, x: H, y: 1.56, z: 1.02 },
+  { text: 'Hotel', w: 1.95, h: 0.44, x: H, y: 1.56, z: 1.02 },
 ]
 
 export const DOORS: [number, number, number][] = [[C + 0.3, 0.95, 1.05], [S, 1.0, 1.0], [H, 0.95, 1.35]]
@@ -493,13 +492,13 @@ export async function buildStreet() {
         vec2 p = vP.xz; // x along the street, z towards the viewer
         float grain = fbm2(p * vec2(5., 9.)), wide = fbm2(p * .7 + 3.);
         float wet = smoothstep(.42, .62, wide);
-        vec3 night = mix(vec3(.030, .017, .026), vec3(.016, .010, .017), wet) * (.7 + grain * .6);
-        vec3 noon = mix(vec3(.80, .56, .36), vec3(.72, .48, .30), wide) * (.86 + grain * .22);
+        vec3 night = mix(vec3(.022, .028, .060), vec3(.012, .017, .042), wet) * (.7 + grain * .6);
+        vec3 noon = mix(vec3(.47, .52, .60), vec3(.41, .46, .55), wide) * (.86 + grain * .22);
         float pool = door(p, ${(C + 0.3).toFixed(2)}, .8) * uLamps.x + door(p, ${S.toFixed(2)}, 1.) * uLamps.y + door(p, ${H.toFixed(2)}, 1.15) * uLamps.z;
         for (int i = 0; i < 4; i++) { float x = i == 0 ? -6.31 : i == 1 ? -1.76 : i == 2 ? 3.06 : 8.34;
           float on = i == 0 ? uLamps.x : i == 1 ? max(uLamps.x, uLamps.y) * .9 : uLamps.z; pool += .42 * on * exp(-dot((p - vec2(x, 1.3)) * vec2(.95, 1.15), (p - vec2(x, 1.3)) * vec2(.95, 1.15))); }
-        night += vec3(1., .33, .075) * pool * (.10 + .22 * grain + .10 * wet);
-        noon += vec3(.12, .05, .0) * pool;
+        night += vec3(1., .70, .38) * .62 * pool * (.10 + .22 * grain + .10 * wet);
+        noon += vec3(.05, .045, .03) * pool;
         vec3 c = toScreen(mix(night, noon, uDay));
         float fade = smoothstep(7.6, 2.6, p.y) * smoothstep(15., 9.5, abs(p.x - .5)) * smoothstep(-7., -5., p.y);
         c += (hash12(gl_FragCoord.xy) - .5) / 255.;
@@ -508,24 +507,31 @@ export async function buildStreet() {
   })
   const sky = new ShaderMaterial({
     ...paintLight,
-    uniforms: { uDay: { value: 0 } },
+    transparent: false,
+    uniforms: { uDay: { value: 0 }, uTime: { value: 0 } },
     vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
     fragmentShader: /* glsl */ `
-      varying vec2 vUv; uniform float uDay; ${HASH}${TO_SCREEN}
+      varying vec2 vUv; uniform float uDay, uTime; ${HASH}${TO_SCREEN}
       void main(){
         float y = vUv.y;
         float haze = exp(-pow(max(y - .3, 0.) / .19, 1.25));
-        vec3 night = mix(vec3(.026, .011, .034), vec3(.24, .058, .06), haze);
-        vec3 noon = mix(vec3(.98, .84, .66), vec3(1., .66, .42), haze);
+        vec3 night = mix(vec3(.006, .012, .048), vec3(.075, .105, .27), haze);
+        vec3 noon = mix(vec3(.32, .63, .93), vec3(.82, .93, .99), haze);
         float a = smoothstep(1., .55, y) * smoothstep(.0, .5, vUv.x) * smoothstep(1., .5, vUv.x);
         a = mix(a * .95, a * .85, uDay);
+        // Stars at night, slow clouds by day.
+        vec2 q = vec2(vUv.x * 52., y * 13.); vec2 cell = floor(q * 1.6); vec2 off = vec2(hash12(cell), hash12(cell + 9.)) * .7 + .15;
+        float star = smoothstep(.075, .0, length(fract(q * 1.6) - off)) * step(.72, hash12(cell + 4.)) * smoothstep(.42, .62, y) * (.5 + .5 * sin(uTime * 1.4 + hash12(cell) * 40.));
+        night += vec3(.85, .9, 1.) * star;
+        float cloud = smoothstep(.5, .72, fbm2(vec2(q.x * .22 + uTime * .02, q.y * .62))) * smoothstep(.38, .55, y) * smoothstep(.98, .8, y);
+        noon = mix(noon, vec3(1.), cloud * .85);
         vec3 c = toScreen(mix(night, noon, uDay)) + (hash12(gl_FragCoord.xy) - .5) / 200.;
         gl_FragColor = vec4(c * a, a);
       }`,
   })
-  const bulbs = new MeshBasicMaterial({ color: '#ffd9a0' })
-  const halos = [0, 1, 2].map(() => makeGlow('#ff7a2a', 0, 0, 2.2))
-  const posts = lampPosts.map(() => makeGlow('#ff9a45', 0, 0, 2.6))
+  const bulbs = new MeshBasicMaterial({ color: '#fff0d0' })
+  const halos = [0, 1, 2].map(() => makeGlow('#ffd9a0', 0, 0, 2.2))
+  const posts = lampPosts.map(() => makeGlow('#ffe2b0', 0, 0, 2.6))
   const slats = paint(16, 256, (c, w, h) => {
     for (let y = 0; y < h; y += 16) {
       const g = c.createLinearGradient(0, y, 0, y + 16)
@@ -551,34 +557,35 @@ export function Street({ parts: m }: { parts: Awaited<ReturnType<typeof buildStr
     if (!g) return
     const { street, unit, height } = world
     const seen = g.visible
-    g.visible = street.weight > 0.001 && world.ready.has('street')
+    g.visible = street.weight > 0 && world.ready.has('street')
     // The shadows are worked out once, when the street comes into view.
     if (g.visible && !seen) gl.shadowMap.needsUpdate = true
-    g.position.set(0, -(street.top + height / 2) * unit + STREET.y, 0)
+    g.position.set(0, (-height / 2) * unit + STREET.y, 0)
     if (!g.visible) return
     const p = street.progress
     const d = world.day
-    world.lamps[0] = step(p, 0.12, 0.25)
-    world.lamps[1] = step(p, 0.4, 0.52)
-    world.lamps[2] = step(p, 0.68, 0.86)
+    world.lamps[0] = step(p, 0.05, 0.12)
+    world.lamps[1] = step(p, 0.29, 0.36)
+    world.lamps[2] = step(p, 0.51, 0.6)
     const [a, b, c] = world.lamps
     ;[m.rooms, m.wet, m.road].forEach((s) => {
       s.uniforms.uLamps.value.set(a, b, c)
       s.uniforms.uDay.value = d
     })
     m.sky.uniforms.uDay.value = d
+    m.sky.uniforms.uTime.value = world.time
     m.skyline.uniforms.uDay.value = d
     m.shade.uniforms.uDay.value = d
     m.plates.forEach((s, i) => s.color.setScalar(mix(mix(0.03, 1.12, world.lamps[i]), 1, d)))
     m.halos.forEach((s, i) => {
-      s.uniforms.uPower.value = world.lamps[i] * mix(0.3, 0.1, d)
+      s.uniforms.uPower.value = world.lamps[i] * mix(0.16, 0, d)
       s.uniforms.uCover.value = d * 0.6
     })
     const near = [a, Math.max(a, b), c, c]
     m.posts.forEach((s, i) => (s.uniforms.uPower.value = near[i] * mix(0.8, 0, d)))
-    m.bulbs.color.setRGB(1, 0.8, 0.5).multiplyScalar(mix(0.35 + Math.max(a, c) * 0.9, 1, d))
+    m.bulbs.color.setRGB(1, 0.93, 0.78).multiplyScalar(mix(0.35 + Math.max(a, c) * 0.9, 1, d))
     if (shutter.current) {
-      const open = step(p, 0.4, 0.5)
+      const open = step(p, 0.29, 0.39)
       shutter.current.scale.y = Math.max(0.04, 1 - open)
       shutter.current.position.y = 1.47 - 0.65 * shutter.current.scale.y
     }
